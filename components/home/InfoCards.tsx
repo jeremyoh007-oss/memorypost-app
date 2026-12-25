@@ -1,26 +1,25 @@
 import { Image } from 'expo-image';
 import { Platform, Pressable, StyleSheet, View } from 'react-native';
 
-import { IconChevron, IconChevronDown, SkyIcon } from '@/components/Icons';
+import { IconChevron, IconChevronDown, IconMail, SkyIcon } from '@/components/Icons';
 import { Txt } from '@/components/Txt';
 import { Card, CardLabel } from '@/components/ui';
 import { CITIES, CITY_IDS } from '@/data/cities';
 import { IMAGES } from '@/data/images';
 import { regionName } from '@/data/regions';
-import { hmToMin } from '@/lib/time';
+import { hmToMin, isDark } from '@/lib/time';
 import { infoTap } from '@/store/actions';
 import { useGame } from '@/store/game';
 import { setUI, useUI } from '@/store/ui';
-import { DUST_LABEL, rainSub, SKY_LABEL } from '@/services/weather';
+import { DUST_LABEL, rainSub, SKY_LABEL, WIDE_GAP } from '@/services/weather';
 import type { CalendarEvent } from '@/services/calendar';
 import { C } from '@/theme/tokens';
 import { router } from 'expo-router';
 import { OUTFIT_IDS } from '@/data/outfits';
 
-const isNightHour = (h: number) => h >= 19 || h < 6;
-
 export function WeatherCard({ hour }: { hour: number }) {
   const w = useUI((s) => s.weather);
+  const failed = useUI((s) => s.weatherFailed);
   const region = useGame((s) => s.weatherRegion);
   const label = (
     <Pressable onPress={() => setUI({ sheet: 'region' })} hitSlop={8} accessibilityRole="button" accessibilityLabel="지역 바꾸기" style={s.region}>
@@ -32,7 +31,7 @@ export function WeatherCard({ hour }: { hour: number }) {
   );
   return (
     <Card onPress={() => infoTap('weather')} label="날씨">
-      <CardLabel left={label} right={w?.source === 'kma' ? '기상청 단기예보' : '예시 데이터'} />
+      <CardLabel left={label} right={!w ? undefined : w.source === 'kma' ? '기상청 단기예보' : '예시 데이터'} />
       {w ? (
         <>
           <View style={s.wxTop}>
@@ -48,7 +47,7 @@ export function WeatherCard({ hour }: { hour: number }) {
               </Txt>
             </View>
             <View style={{ marginLeft: 'auto' }}>
-              <SkyIcon sky={w.sky} night={isNightHour(hour)} size={44} big />
+              <SkyIcon sky={w.sky} night={isDark(hour)} size={44} big />
             </View>
           </View>
           <View style={s.hours}>
@@ -58,7 +57,7 @@ export function WeatherCard({ hour }: { hour: number }) {
                   {i === 0 ? '지금' : `${h.hour}시`}
                 </Txt>
                 <View style={{ marginVertical: 4 }}>
-                  <SkyIcon sky={h.sky} night={isNightHour(i === 0 ? hour : h.hour)} size={22} />
+                  <SkyIcon sky={h.sky} night={isDark(i === 0 ? hour : h.hour)} size={22} />
                 </View>
                 <Txt w={600} size={13} tabular>
                   {h.temp}°
@@ -69,7 +68,7 @@ export function WeatherCard({ hour }: { hour: number }) {
         </>
       ) : (
         <Txt size={13} color={C.ink2}>
-          날씨를 불러오고 있어요
+          {failed ? '지금은 날씨를 받지 못했어요. 잠시 뒤에 다시 받아 올게요.' : '날씨를 불러오고 있어요'}
         </Txt>
       )}
     </Card>
@@ -79,20 +78,34 @@ export function WeatherCard({ hour }: { hour: number }) {
 export function MiniCards() {
   const w = useUI((s) => s.weather);
   const dust = w?.dust ? DUST_LABEL[w.dust] : null;
+  const gap = w ? w.max - w.min : null;
   return (
     <View style={s.two}>
-      <Card onPress={() => infoTap('dust')} style={{ flex: 1 }} label="미세먼지">
-        <CardLabel left="미세먼지" />
-        <View style={s.bigRow}>
-          {dust && <View style={[s.dustDot, { backgroundColor: dust.color }]} />}
-          <Txt w={700} size={20} lh={1.2}>
-            {dust ? dust.text : '—'}
+      {dust ? (
+        <Card onPress={() => infoTap('dust')} style={{ flex: 1 }} label="미세먼지">
+          <CardLabel left="미세먼지" />
+          <View style={s.bigRow}>
+            <View style={[s.dustDot, { backgroundColor: dust.color }]} />
+            <Txt w={700} size={20} lh={1.2}>
+              {dust.text}
+            </Txt>
+          </View>
+          <Txt size={12} color={C.ink2} style={{ marginTop: 2 }}>
+            {dust.sub}
           </Txt>
-        </View>
-        <Txt size={12} color={C.ink2} style={{ marginTop: 2 }}>
-          {dust ? dust.sub : '곧 알려 드릴게요'}
-        </Txt>
-      </Card>
+        </Card>
+      ) : (
+        // 기상청 has no fine-dust data, so until an 에어코리아 source is added this slot shows the day's temperature gap.
+        <Card onPress={() => infoTap('gap')} style={{ flex: 1 }} label="일교차">
+          <CardLabel left="일교차" />
+          <Txt w={700} size={20} lh={1.2} style={{ marginTop: 2 }} tabular>
+            {gap === null ? '—' : `${gap}°`}
+          </Txt>
+          <Txt size={12} color={C.ink2} style={{ marginTop: 2 }}>
+            {gap === null ? '' : gap >= WIDE_GAP ? '겉옷을 챙겨요' : '하루 종일 비슷해요'}
+          </Txt>
+        </Card>
+      )}
       <Card onPress={() => infoTap('rain')} style={{ flex: 1 }} label="비 올 확률">
         <CardLabel left="비 올 확률" />
         <Txt w={700} size={20} lh={1.2} style={{ marginTop: 2 }} tabular>
@@ -158,7 +171,7 @@ export function ScheduleCard({ events, minute, sample }: { events: CalendarEvent
               </View>
               {tag && (
                 <View style={s.tag}>
-                  <Txt w={600} size={11} color={C.accent} lh={1.4}>
+                  <Txt w={600} size={12} color={C.accent} lh={1.4}>
                     {tag}
                   </Txt>
                 </View>
@@ -178,6 +191,11 @@ export function AlbumMini() {
   return (
     <Card onPress={() => router.navigate('/album')} style={s.albumMini} label="엽서함">
       <View style={s.stack}>
+        {last.length === 0 ? (
+          <View style={s.stackEmpty}>
+            <IconMail size={22} color={C.icon3} />
+          </View>
+        ) : null}
         {last.map((x, i) => (
           <View key={i} style={[s.stackCard, i === 0 && last.length > 1 ? { transform: [{ rotate: '-6deg' }, { translateX: -4 }, { translateY: 2 }] } : { transform: [{ rotate: '4deg' }] }]}>
             <Image source={IMAGES[CITIES[x.c].bg]} style={StyleSheet.absoluteFill} contentFit="cover" />
@@ -189,7 +207,7 @@ export function AlbumMini() {
           엽서함
         </Txt>
         <Txt size={12.5} color={C.ink2}>
-          {cards.length}장 모았어요 · 전체 {total}종
+          {cards.length ? `${cards.length}장 모았어요 · 전체 ${total}종` : '여행을 보내면 엽서가 여기 모여요'}
         </Txt>
       </View>
       <IconChevron />
@@ -198,7 +216,7 @@ export function AlbumMini() {
 }
 
 const s = StyleSheet.create({
-  region: { flexDirection: 'row', alignItems: 'center', gap: 2 },
+  region: { flexDirection: 'row', alignItems: 'center', gap: 2, minHeight: 44, marginVertical: -13, paddingRight: 12 },
   wxTop: { flexDirection: 'row', alignItems: 'center', gap: 12 },
   hours: { flexDirection: 'row', marginTop: 12, paddingTop: 12, borderTopWidth: 1, borderTopColor: C.line },
   hourCol: { flex: 1, alignItems: 'center' },
@@ -211,6 +229,7 @@ const s = StyleSheet.create({
   tag: { backgroundColor: C.accentSoft, borderRadius: 999, paddingVertical: 2, paddingHorizontal: 8 },
   albumMini: { flexDirection: 'row', alignItems: 'center', gap: 14 },
   stack: { width: 80, height: 56 },
+  stackEmpty: { flex: 1, borderRadius: 6, borderWidth: 1.5, borderStyle: 'dashed', borderColor: C.grab, alignItems: 'center', justifyContent: 'center' },
   stackCard: {
     position: 'absolute',
     top: 0,

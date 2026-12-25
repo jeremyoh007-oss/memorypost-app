@@ -3,21 +3,16 @@ import { useEffect, useState } from 'react';
 import { StyleSheet, View, type LayoutChangeEvent } from 'react-native';
 import Animated, { Easing, interpolate, useAnimatedStyle, useSharedValue, withTiming } from 'react-native-reanimated';
 
-import { CH } from '@/data/characters';
+import { nameOf } from '@/data/characters';
 import { CITIES } from '@/data/cities';
 import { IMAGES } from '@/data/images';
 import { iGa } from '@/lib/korean';
+import { letterFor } from '@/lib/letter';
 import { outfitImage } from '@/lib/pet';
-import type { Card } from '@/store/game';
+import { useGame, type Card } from '@/store/game';
 import { C, F } from '@/theme/tokens';
 import { Scene } from './Scene';
 import { Txt } from './Txt';
-
-/** Letter text for a postcard; for friends, "강아지" in the template becomes their name. */
-export const letterFor = (t: Card) => {
-  const text = CITIES[t.c].letter[t.o];
-  return t.ch === 'dog' ? text : text.replace(/강아지/g, CH[t.ch].name);
-};
 
 function Stamp({ card }: { card: Card }) {
   return (
@@ -29,7 +24,7 @@ function Stamp({ card }: { card: Card }) {
   );
 }
 
-/** Postcard with front (scene + stamp) and back (letter + address), flipped by `flipped`. */
+/** Postcard with front (picture) and back (letter + stamp + address), flipped by `flipped`. */
 export function Postcard({ card, flipped }: { card: Card; flipped: boolean }) {
   const rot = useSharedValue(0);
   const rise = useSharedValue(0);
@@ -56,18 +51,15 @@ export function Postcard({ card, flipped }: { card: Card; flipped: boolean }) {
   }));
 
   const city = CITIES[card.c];
-  const name = CH[card.ch].name;
-  const letterSize = Math.max(12, Math.min(15, w * 0.039));
-  const addrSize = Math.max(10.5, Math.min(12.5, w * 0.033));
+  const name = nameOf(card.ch, useGame((s) => s.petName));
+  const letterSize = Math.max(12, Math.min(16, w * 0.039));
+  const addrSize = Math.max(12, Math.min(13, w * 0.033));
   const onLayout = (e: LayoutChangeEvent) => setW(e.nativeEvent.layout.width);
 
   return (
     <Animated.View style={[s.card, wrap]} onLayout={onLayout}>
       <Animated.View style={[s.face, front]} pointerEvents={flipped ? 'none' : 'auto'}>
         <Scene city={card.c} img={outfitImage(card.ch, card.o)} style={{ height: '100%', borderRadius: 2 }} />
-        <View style={s.stampFront}>
-          <Stamp card={card} />
-        </View>
       </Animated.View>
       <Animated.View style={[s.face, s.back, back]} pointerEvents={flipped ? 'auto' : 'none'}>
         <View style={s.letter}>
@@ -109,7 +101,6 @@ const s = StyleSheet.create({
     elevation: 12,
   },
   back: { backgroundColor: C.paperBack, padding: 14, flexDirection: 'row' },
-  stampFront: { position: 'absolute', top: '7%', right: '5%' },
   stamp: {
     width: 50,
     height: 62,
@@ -124,7 +115,7 @@ const s = StyleSheet.create({
   },
   stampIn: { flex: 1, backgroundColor: '#E9D9C4', alignItems: 'center', justifyContent: 'flex-end', overflow: 'hidden' },
   stampImg: { width: '90%', height: '100%' },
-  letter: { width: '60%', paddingRight: 12, borderRightWidth: 1, borderRightColor: C.letterLine, overflow: 'hidden' },
+  letter: { width: '58%', paddingRight: 12, borderRightWidth: 1, borderRightColor: C.letterLine, overflow: 'hidden' },
   addr: { flex: 1, paddingLeft: 12, minWidth: 0 },
   lines: { marginTop: 'auto', gap: 7 },
   line: { color: '#5D5248', borderBottomWidth: 1, borderBottomColor: C.letterLine, paddingBottom: 3 },

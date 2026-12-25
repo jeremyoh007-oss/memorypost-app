@@ -26,7 +26,7 @@ export function CardLabel({ left, right }: { left: ReactNode; right?: string }) 
         left
       )}
       {right ? (
-        <Txt w={500} size={11} color={C.ink3}>
+        <Txt w={500} size={12} color={C.ink3}>
           {right}
         </Txt>
       ) : null}
@@ -116,6 +116,6 @@ const s = StyleSheet.create({
   card: { backgroundColor: C.card, borderRadius: 20, padding: 16, ...cardShadow },
   lab: { flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center', marginBottom: 6 },
   btn: { width: '100%', borderRadius: 16, alignItems: 'center', justifyContent: 'center' },
-  secH: { flexDirection: 'row', justifyContent: 'space-between', alignItems: 'baseline', marginTop: 2, marginHorizontal: 4 },
+  secH: { flexDirection: 'row', justifyContent: 'space-between', alignItems: 'baseline', marginTop: 2 },
   titleRow: { flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center', marginBottom: 4 },
 });

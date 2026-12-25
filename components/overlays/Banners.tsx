@@ -71,7 +71,7 @@ export function PushBanner() {
 
 const s = StyleSheet.create({
   toastRow: { position: 'absolute', left: 0, right: 0, bottom: 104, alignItems: 'center', zIndex: 86 },
-  toast: { backgroundColor: 'rgba(28,26,23,0.9)', borderRadius: 999, paddingVertical: 8, paddingHorizontal: 16, maxWidth: '86%' },
+  toast: { backgroundColor: '#1C1A17', borderRadius: 999, paddingVertical: 8, paddingHorizontal: 16, maxWidth: '86%' },
   pushWrap: { position: 'absolute', left: 10, right: 10, zIndex: 85 },
   push: {
     backgroundColor: 'rgba(245,245,247,0.97)',

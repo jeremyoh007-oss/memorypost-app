@@ -15,6 +15,10 @@ export const iGa = (w: string) => w + (hasBatchim(w) ? '이' : '가');
 export const eulReul = (w: string) => w + (hasBatchim(w) ? '을' : '를');
 /** 은/는 */
 export const eunNeun = (w: string) => w + (hasBatchim(w) ? '은' : '는');
+/** 와/과 */
+export const waGwa = (w: string) => w + (hasBatchim(w) ? '과' : '와');
+/** 이에요/예요 */
+export const ieyo = (w: string) => w + (hasBatchim(w) ? '이에요' : '예요');
 /** 으로/로 (ㄹ 받침 → 로) */
 export const euro = (w: string) => {
   const c = lastCode(w);

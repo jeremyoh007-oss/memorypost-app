@@ -1,20 +1,21 @@
 import { Image } from 'expo-image';
 import { useFocusEffect } from 'expo-router';
 import { useCallback } from 'react';
-import { Pressable, StyleSheet, useWindowDimensions, View } from 'react-native';
+import { Pressable, StyleSheet, View } from 'react-native';
 import Svg, { Defs, Ellipse, RadialGradient, Stop } from 'react-native-svg';
 
 import { ScreenShell } from '@/components/ScreenShell';
 import { Txt } from '@/components/Txt';
-import { CH, CHAR_IDS, type CharId } from '@/data/characters';
+import { CH, CHAR_IDS, nameOf, type CharId } from '@/data/characters';
 import { CHAR_ASPECT, IMAGES } from '@/data/images';
+import { useFrame } from '@/lib/frame';
 import { penguinDaysLeft, switchCharAndGoHome } from '@/store/actions';
 import { useGame } from '@/store/game';
 import { setUI } from '@/store/ui';
 import { C } from '@/theme/tokens';
 
 export default function Friends() {
-  const colW = (useWindowDimensions().width - 36 - 10) / 2;
+  const colW = (useFrame().width - 36 - 10) / 2;
 
   useFocusEffect(
     useCallback(() => {
@@ -23,14 +24,14 @@ export default function Friends() {
   );
 
   return (
-    <ScreenShell title="친구들" sub="함께할 친구를 고르세요. 오래 함께하면 열리는 친구도, 데려올 수 있는 친구도 있어요.">
+    <ScreenShell title="친구들" sub="함께할 친구를 고르세요. 오래 함께하면 만나는 친구도, 데려올 수 있는 친구도 있어요.">
       <View style={s.grid}>
         {CHAR_IDS.map((k) => (
           <FriendCard key={k} k={k} w={colW} />
         ))}
       </View>
-      <Txt size={11.5} color={C.ink3} center style={{ marginTop: 12, marginHorizontal: 4 }}>
-        뽑기는 없어요. 가격과 판매 기간은 미리 알려 드려요. 히든 친구는 팔지 않아요.
+      <Txt size={12} color={C.ink3} center style={{ marginTop: 12, marginHorizontal: 4 }}>
+        {'뽑기는 없어요. 가격과 판매 기간은 미리 알려 드려요.\n숨은 친구는 팔지 않아요.'}
       </Txt>
     </ScreenShell>
   );
@@ -50,11 +51,12 @@ function FriendCard({ k, w }: { k: CharId; w: number }) {
     sub = k === 'dog' ? '처음부터 함께한 친구' : '함께할 수 있어요';
     ctl = act ? <FBtn title="함께하는 중" variant="on" /> : <FBtn title="함께하기" variant="light" onPress={() => switchCharAndGoHome(k)} />;
   } else if (c.kind === 'bond') {
-    sub = `친밀도 Lv.${c.need}에 열려요 · ${g.bond}%`;
-    ctl = <Bar pct={g.lv >= (c.need ?? 0) ? 100 : g.bond} />;
+    const need = c.need ?? 1;
+    sub = `친밀도 Lv.${need}에 만나요\n지금 Lv.${g.lv}`;
+    ctl = <Bar pct={g.lv >= need ? 100 : (((g.lv - 1) * 100 + g.bond) / ((need - 1) * 100)) * 100} />;
   } else if (c.kind === 'hidden') {
     const n = g.cards.length;
-    sub = `엽서를 ${c.need}종 모으면 누군가 찾아와요 · ${n}/${c.need}`;
+    sub = `서로 다른 엽서 ${c.need}장을 모으면 찾아와요 · ${n}/${c.need}`;
     ctl = <Bar pct={Math.min(100, (n / (c.need ?? 1)) * 100)} />;
   } else if (c.kind === 'shop') {
     sub = '언제든 데려올 수 있어요';
@@ -62,7 +64,7 @@ function FriendCard({ k, w }: { k: CharId; w: number }) {
   } else {
     const left = penguinDaysLeft();
     if (left >= 0) {
-      sub = `${c.untilLabel}까지만 판매 · ${left}일 남음`;
+      sub = `${c.untilLabel}까지만 판매\n${left}일 남음`;
       ctl = <FBtn title={c.price ?? ''} onPress={() => setUI({ storeFor: k })} />;
     } else {
       sub = `${c.untilLabel}에 판매가 끝났어요`;
@@ -70,6 +72,8 @@ function FriendCard({ k, w }: { k: CharId; w: number }) {
     }
   }
 
+  // once met, 친밀도/숨은 친구 no longer say anything useful
+  const showTag = !(own && (c.kind === 'bond' || c.kind === 'hidden'));
   const badgeStyle = c.kind === 'limited' ? s.badgeLtd : c.kind === 'hidden' ? s.badgeHid : null;
   return (
     <View style={[s.fc, { width: w }, act && s.fcAct]}>
@@ -86,16 +90,27 @@ function FriendCard({ k, w }: { k: CharId; w: number }) {
         <View style={[s.fimgWrap, bondLocked && { filter: 'grayscale(1)', opacity: 0.5 }]}>
           <Image source={IMAGES[c.idle]} style={[s.fimg, hidden && { opacity: 0.13 }]} tintColor={hidden ? '#000' : undefined} contentFit="contain" />
         </View>
-        <View style={[s.badge, badgeStyle]}>
-          <Txt w={700} size={10.5} lh={1.4} color={badgeStyle ? '#fff' : C.ink2}>
-            {c.tag}
-          </Txt>
-        </View>
+        {showTag ? (
+          <View style={[s.badge, badgeStyle]}>
+            <Txt w={700} size={12} lh={1.4} color={badgeStyle ? '#fff' : C.ink2}>
+              {c.tag}
+            </Txt>
+          </View>
+        ) : null}
       </View>
-      <Txt w={700} size={14} style={{ paddingHorizontal: 4 }}>
-        {hidden ? '???' : c.name}
-      </Txt>
-      <Txt size={11.5} color={C.ink2} lh={1.4} style={{ paddingHorizontal: 4, minHeight: 32 }}>
+      <View style={s.nameRow}>
+        <Txt w={700} size={14}>
+          {hidden ? '???' : nameOf(k, g.petName)}
+        </Txt>
+        {k === 'dog' ? (
+          <Pressable onPress={() => setUI({ sheet: 'name' })} accessibilityRole="button" style={s.rename}>
+            <Txt w={500} size={12} color={C.ink2} style={{ textDecorationLine: 'underline' }}>
+              {g.petName ? '이름 바꾸기' : '이름 짓기'}
+            </Txt>
+          </Pressable>
+        ) : null}
+      </View>
+      <Txt size={12} color={C.ink2} lh={1.4} style={{ paddingHorizontal: 4, minHeight: 34 }}>
         {sub}
       </Txt>
       {ctl}
@@ -152,5 +167,7 @@ const s = StyleSheet.create({
   badgeHid: { backgroundColor: C.ink },
   bar: { height: 5, borderRadius: 5, backgroundColor: C.track, marginHorizontal: 4, overflow: 'hidden' },
   barFill: { height: '100%', backgroundColor: C.accent, borderRadius: 5 },
-  fbtn: { borderRadius: 12, paddingVertical: 8, width: '100%' },
+  fbtn: { borderRadius: 12, minHeight: 44, justifyContent: 'center', width: '100%' },
+  nameRow: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', paddingHorizontal: 4, minHeight: 22 },
+  rename: { minHeight: 44, marginVertical: -11, paddingLeft: 8, justifyContent: 'center' },
 });

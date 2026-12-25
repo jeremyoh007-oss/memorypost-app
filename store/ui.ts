@@ -4,9 +4,9 @@ import type { CharId } from '@/data/characters';
 import type { Pose } from '@/lib/pet';
 import type { CalendarStatus, CalendarEvent } from '@/services/calendar';
 import type { Weather } from '@/services/weather';
-import type { Trip } from './game';
+import type { Card, Trip } from './game';
 
-export type SheetId = 'travel' | 'region' | 'debug' | null;
+export type SheetId = 'travel' | 'region' | 'name' | 'debug' | null;
 export type NewFriend = { ch: CharId; why: string; mode: 'unlock' | 'buy' };
 
 /** Transient (non-persisted) UI state: pet reactions, overlays, loaded info. */
@@ -22,12 +22,16 @@ type UIState = {
   sheet: SheetId;
   depart: Trip | null;
   mailOpen: boolean;
+  /** A postcard taken out of the album to read again. */
+  viewCard: Card | null;
   adOpen: boolean;
   storeFor: CharId | null;
   newFriend: NewFriend | null;
   scrollTopKey: number;
 
   weather: Weather | null;
+  /** The forecast could not be loaded (and there is no earlier one to keep showing). */
+  weatherFailed: boolean;
   events: CalendarEvent[];
   calStatus: CalendarStatus | 'loading';
 };
@@ -43,11 +47,13 @@ export const useUI = create<UIState>()(() => ({
   sheet: null,
   depart: null,
   mailOpen: false,
+  viewCard: null,
   adOpen: false,
   storeFor: null,
   newFriend: null,
   scrollTopKey: 0,
   weather: null,
+  weatherFailed: false,
   events: [],
   calStatus: 'loading',
 }));

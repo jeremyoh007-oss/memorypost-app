@@ -1,30 +1,46 @@
 import { Image } from 'expo-image';
 import { usePathname } from 'expo-router';
 import { useEffect } from 'react';
-import { StyleSheet, useWindowDimensions, View } from 'react-native';
+import { StyleSheet, View } from 'react-native';
 import Animated, { Easing, useAnimatedStyle, useSharedValue, withRepeat, withTiming } from 'react-native-reanimated';
-import Svg, { Defs, G, Path, RadialGradient, Rect, Stop } from 'react-native-svg';
+import Svg, { Circle, Defs, RadialGradient, Rect, Stop } from 'react-native-svg';
 
 import { Txt } from '@/components/Txt';
 import { Btn } from '@/components/ui';
 import { CH } from '@/data/characters';
 import { CHAR_ASPECT, IMAGES } from '@/data/images';
+import { useFrame } from '@/lib/frame';
 import { switchCharAndGoHome } from '@/store/actions';
 import { game } from '@/store/game';
 import { setUI, useUI } from '@/store/ui';
 import { C } from '@/theme/tokens';
 
-const RAYS = (() => {
-  // repeating-conic-gradient(rgba(255,255,255,.07) 0 8deg, transparent 8deg 22deg)
-  const out: string[] = [];
-  const r = 640;
-  for (let a = 0; a < 360; a += 22) {
-    const a0 = ((a - 90) * Math.PI) / 180;
-    const a1 = ((a + 8 - 90) * Math.PI) / 180;
-    out.push(`M0 0L${(r * Math.cos(a0)).toFixed(1)} ${(r * Math.sin(a0)).toFixed(1)}L${(r * Math.cos(a1)).toFixed(1)} ${(r * Math.sin(a1)).toFixed(1)}Z`);
-  }
-  return out.join('');
-})();
+/**
+ * Night sky behind a new friend: two layers of small stars that twinkle in turn.
+ * No light rays or sunburst shapes here (jeremy's design rule).
+ */
+type Star = { x: number; y: number; r: number; o: number };
+const makeStars = (count: number, seed: number): Star[] => {
+  // Small seeded generator so the sky is the same on every open.
+  let n = seed;
+  const next = () => {
+    n = (n * 16807) % 2147483647;
+    return n / 2147483647;
+  };
+  return Array.from({ length: count }, () => ({ x: next(), y: next(), r: 0.7 + next() * 1.3, o: 0.25 + next() * 0.5 }));
+};
+const SKY_A = makeStars(34, 20261);
+const SKY_B = makeStars(26, 71117);
+
+function Stars({ stars, width, height }: { stars: Star[]; width: number; height: number }) {
+  return (
+    <Svg width={width} height={height}>
+      {stars.map((st, i) => (
+        <Circle key={i} cx={st.x * width} cy={st.y * height} r={st.r} fill="#fff" opacity={st.o} />
+      ))}
+    </Svg>
+  );
+}
 
 /** "새 친구가 생겼어요!" / "구매 완료!" full-screen celebration. */
 export function NewFriendOverlay() {
@@ -34,19 +50,20 @@ export function NewFriendOverlay() {
     setUI({ newFriend: null });
     if (pathname === '/friends') game().set({ friendNew: false });
   };
-  const { width, height } = useWindowDimensions();
-  const spin = useSharedValue(0);
+  const { width, height } = useFrame();
+  const twinkle = useSharedValue(0);
   const pop = useSharedValue(0);
 
   useEffect(() => {
     if (!nf) return;
-    spin.set(0);
-    spin.set(withRepeat(withTiming(360, { duration: 18000, easing: Easing.linear }), -1, false));
+    twinkle.set(0);
+    twinkle.set(withRepeat(withTiming(1, { duration: 2600, easing: Easing.inOut(Easing.quad) }), -1, true));
     pop.set(0);
     pop.set(withTiming(1, { duration: 700, easing: Easing.bezier(0.2, 1.5, 0.4, 1) }));
-  }, [nf, spin, pop]);
+  }, [nf, twinkle, pop]);
 
-  const raysSt = useAnimatedStyle(() => ({ transform: [{ rotate: `${spin.value}deg` }] }));
+  const skyA = useAnimatedStyle(() => ({ opacity: 0.45 + 0.55 * twinkle.value }));
+  const skyB = useAnimatedStyle(() => ({ opacity: 1 - 0.55 * twinkle.value }));
   const popSt = useAnimatedStyle(() => ({
     opacity: Math.min(1, pop.value * 1.5),
     transform: [{ translateY: (1 - pop.value) * 0.3 * width * 0.62 * 1.35 }, { scale: 0.3 + 0.7 * pop.value }],
@@ -69,12 +86,11 @@ export function NewFriendOverlay() {
         </Defs>
         <Rect x={0} y={0} width={width} height={height} fill="url(#nfbg)" />
       </Svg>
-      <Animated.View pointerEvents="none" style={[{ position: 'absolute', left: cx - 640, top: cy - 640, width: 1280, height: 1280 }, raysSt]}>
-        <Svg width={1280} height={1280} viewBox="-640 -640 1280 1280">
-          <G>
-            <Path d={RAYS} fill="rgba(255,255,255,0.05)" />
-          </G>
-        </Svg>
+      <Animated.View pointerEvents="none" style={[StyleSheet.absoluteFill, skyA]}>
+        <Stars stars={SKY_A} width={width} height={height} />
+      </Animated.View>
+      <Animated.View pointerEvents="none" style={[StyleSheet.absoluteFill, skyB]}>
+        <Stars stars={SKY_B} width={width} height={height} />
       </Animated.View>
       <View style={s.center}>
         <Txt w={600} size={14} color="rgba(255,255,255,0.85)">

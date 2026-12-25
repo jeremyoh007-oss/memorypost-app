@@ -8,8 +8,11 @@ export const C = {
   bg: '#FFFFFF',
   card: '#F5F5F3',
   ink: '#141414',
-  ink2: '#6E6E6B',
-  ink3: '#A3A3A0',
+  ink2: '#5A5A57',
+  /** Quiet text. Still 4.5:1 or better on both `bg` and `card`. */
+  ink3: '#6B6B68',
+  /** Icons and outlines that carry no text. */
+  icon3: '#A3A3A0',
   line: '#EBEBE8',
   accent: '#141414',
   accentSoft: '#EBEBE8',
@@ -20,7 +23,6 @@ export const C = {
   segBg: '#EFEFED',
   track: '#EBEBE8',
   grab: '#DADAD7',
-  tabBar: 'rgba(255,255,255,0.9)',
   letterInk: '#3C342C',
   letterLine: '#E2D8C8',
   paper: '#FFFDF8',

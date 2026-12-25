@@ -1,12 +1,13 @@
 import { Image } from 'expo-image';
 import { useEffect } from 'react';
-import { StyleSheet, useWindowDimensions, View } from 'react-native';
+import { StyleSheet, View } from 'react-native';
 import Animated, { Easing, useAnimatedStyle, useSharedValue, withDelay, withRepeat, withTiming } from 'react-native-reanimated';
 import Svg, { Path } from 'react-native-svg';
 
 import { Txt } from '@/components/Txt';
 import { CITIES, durOf } from '@/data/cities';
 import { CHAR_ASPECT, IMAGES } from '@/data/images';
+import { useFrame } from '@/lib/frame';
 import { euro } from '@/lib/korean';
 import { outfitImage } from '@/lib/pet';
 import { useUI } from '@/store/ui';
@@ -15,7 +16,7 @@ import { C } from '@/theme/tokens';
 /** "다녀올게요!" departure animation: postmark stamps in, the pet bobs and walks off. */
 export function DepartOverlay() {
   const trip = useUI((s) => s.depart);
-  const { width, height } = useWindowDimensions();
+  const { width, height } = useFrame();
   const stamp = useSharedValue(0);
   const walk = useSharedValue(0);
   const bob = useSharedValue(0);
@@ -44,8 +45,8 @@ export function DepartOverlay() {
         <Path d="M-10 170C80 140 120 40 220 60S330 30 380 10" fill="none" stroke={C.grab} strokeWidth={2} strokeDasharray="6 8" />
       </Svg>
       <Animated.View style={[s.pm, { top: height * 0.14, right: width * 0.1 }, stampSt]}>
-        <Txt w={700} size={12} lh={1.25} color={C.ink} center>
-          {`출발\n${c.name}`}
+        <Txt w={700} size={17} ls={-0.02} lh={1.25} color={C.ink} center>
+          {`${c.name}행`}
         </Txt>
       </Animated.View>
       <View style={s.center}>
@@ -74,6 +75,7 @@ const s = StyleSheet.create({
     borderRadius: 42,
     borderWidth: 2,
     borderColor: C.ink,
+    backgroundColor: C.bg,
     alignItems: 'center',
     justifyContent: 'center',
   },

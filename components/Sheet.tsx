@@ -33,9 +33,10 @@ export function Sheet({
   const [mounted, setMounted] = useState(visible);
   const p = useSharedValue(0);
 
+  if (visible && !mounted) setMounted(true);
+
   useEffect(() => {
     if (visible) {
-      setMounted(true);
       p.value = withTiming(1, { duration: 340, easing: EASE });
       return;
     }
@@ -58,8 +59,10 @@ export function Sheet({
         <TitleRow
           title={title}
           right={
-            <Pressable onPress={onClose} style={s.x} accessibilityRole="button" accessibilityLabel="닫기" hitSlop={8}>
-              <IconClose />
+            <Pressable onPress={onClose} style={s.xHit} accessibilityRole="button" accessibilityLabel="닫기">
+              <View style={s.x}>
+                <IconClose />
+              </View>
             </Pressable>
           }
         />
@@ -91,5 +94,6 @@ const s = StyleSheet.create({
     paddingHorizontal: 18,
   },
   grab: { width: 38, height: 5, borderRadius: 5, backgroundColor: C.grab, alignSelf: 'center', marginBottom: 12 },
+  xHit: { width: 44, height: 44, marginRight: -7, alignItems: 'center', justifyContent: 'center' },
   x: { width: 30, height: 30, borderRadius: 15, backgroundColor: C.segBg, alignItems: 'center', justifyContent: 'center' },
 });

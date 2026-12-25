@@ -15,11 +15,12 @@ import { useGame } from '@/store/game';
 import { setUI, useUI } from '@/store/ui';
 import { C } from '@/theme/tokens';
 
-/** 여행 보내기: outfit → 국내/해외 city → 1/3/8시간. */
+/** 여행 보내기: outfit → 국내/해외 city → 1/3/8시간 (the first trip always takes a minute, so it has no third step). */
 export function TravelSheet() {
   const visible = useUI((s) => s.sheet === 'travel');
   const g = useGame();
   const { pick } = g;
+  const first = g.tripN === 0;
   const list = CITY_IDS.filter((k) => CITIES[k].region === pick.region);
   const city = list.includes(pick.city) ? pick.city : list[0];
   const setRegion = (r: TravelRegion) => {
@@ -33,8 +34,8 @@ export function TravelSheet() {
       tall
       onClose={() => setUI({ sheet: null })}
       title="여행 보내기"
-      sub="입힌 옷 그대로 엽서에 담겨 돌아와요. 여행 티켓 1장을 써요."
-      footer={<Btn title={`${OUTFITS[pick.wear].name} 차림으로 ${euro(CITIES[city].name)} 보내기`} onPress={send} />}
+      sub={first ? '입힌 옷 그대로 엽서에 담겨 와요. 첫 여행은 1분이면 돌아오고 티켓도 안 써요.' : '입힌 옷 그대로 엽서에 담겨 와요. 여행 티켓 1장을 써요.'}
+      footer={<Btn title={`${OUTFITS[pick.wear].word} ${euro(CITIES[city].name)} 보내기`.trim()} onPress={send} />}
     >
       <Step>1. 옷 고르기</Step>
       <View style={s.wear}>
@@ -46,7 +47,7 @@ export function TravelSheet() {
         ))}
       </View>
 
-      <Step>2. 어디로 갈까요</Step>
+      <Step>2. 어디로 갈까요?</Step>
       <View style={s.seg}>
         {(['국내', '해외'] as const).map((r) => (
           <Pressable key={r} onPress={() => setRegion(r)} style={[s.segBtn, pick.region === r && s.segOn]} accessibilityRole="tab" accessibilityState={{ selected: pick.region === r }}>
@@ -69,7 +70,7 @@ export function TravelSheet() {
                 <Txt w={700} size={14} lh={1.3}>
                   {c.name}
                 </Txt>
-                <Txt size={11.5} color={C.ink2} lh={1.3}>
+                <Txt size={12} color={C.ink2} lh={1.3}>
                   {c.sub}
                 </Txt>
               </View>
@@ -78,35 +79,39 @@ export function TravelSheet() {
         })}
       </View>
 
-      <Step>3. 얼마나 다녀올까요</Step>
-      <View style={s.durs}>
-        {DURS.map((d) => {
-          const sel = pick.dur === d.k;
-          return (
-            <Pressable key={d.k} onPress={() => g.setPick({ dur: d.k })} style={[s.dur, sel && s.durSel]} accessibilityRole="button" accessibilityState={{ selected: sel }}>
-              <Txt w={600} size={14} lh={1.3} center>
-                {d.label}
-              </Txt>
-              <Txt size={11} color={C.ink2} lh={1.3} center>
-                {d.sub}
-              </Txt>
-            </Pressable>
-          );
-        })}
-      </View>
+      {first ? null : (
+        <>
+          <Step>3. 얼마나 다녀올까요?</Step>
+          <View style={s.durs}>
+            {DURS.map((d) => {
+              const sel = pick.dur === d.k;
+              return (
+                <Pressable key={d.k} onPress={() => g.setPick({ dur: d.k })} style={[s.dur, sel && s.durSel]} accessibilityRole="button" accessibilityState={{ selected: sel }}>
+                  <Txt w={600} size={14} lh={1.3} center>
+                    {d.label}
+                  </Txt>
+                  <Txt size={12} color={C.ink2} lh={1.3} center>
+                    {d.sub}
+                  </Txt>
+                </Pressable>
+              );
+            })}
+          </View>
+        </>
+      )}
     </Sheet>
   );
 }
 
 const s = StyleSheet.create({
-  wear: { flexDirection: 'row', gap: 8, marginBottom: 18 },
+  wear: { flexDirection: 'row', gap: 8, marginBottom: 16 },
   seg: { flexDirection: 'row', backgroundColor: C.segBg, borderRadius: 12, padding: 3, marginBottom: 10 },
-  segBtn: { flex: 1, borderRadius: 10, paddingVertical: 6 },
+  segBtn: { flex: 1, borderRadius: 10, minHeight: 40, justifyContent: 'center' },
   segOn: { backgroundColor: '#fff', shadowColor: '#000', shadowOpacity: 0.1, shadowRadius: 3, shadowOffset: { width: 0, height: 1 }, elevation: 1 },
-  cities: { flexDirection: 'row', gap: 10, marginBottom: 18 },
+  cities: { flexDirection: 'row', gap: 10, marginBottom: 16 },
   city: { flex: 1, backgroundColor: C.card, borderRadius: 16, overflow: 'hidden', borderWidth: 1, borderColor: C.line },
   citySel: { borderWidth: 2, borderColor: C.ink },
-  cityIm: { aspectRatio: 16 / 10, overflow: 'hidden' },
+  cityIm: { aspectRatio: 2, overflow: 'hidden' },
   cityNm: { paddingTop: 7, paddingHorizontal: 10, paddingBottom: 9 },
   durs: { flexDirection: 'row', gap: 8, marginBottom: 8 },
   dur: { flex: 1, backgroundColor: C.card, borderRadius: 14, paddingVertical: 10, paddingHorizontal: 4, borderWidth: 1, borderColor: C.line },

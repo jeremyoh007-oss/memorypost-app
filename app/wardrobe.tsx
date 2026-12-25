@@ -1,7 +1,7 @@
 import { Image } from 'expo-image';
 import { useFocusEffect } from 'expo-router';
 import { useCallback, useState } from 'react';
-import { StyleSheet, View } from 'react-native';
+import { StyleSheet, useWindowDimensions, View } from 'react-native';
 
 import { OutfitOption } from '@/components/OutfitOption';
 import { ScreenShell } from '@/components/ScreenShell';
@@ -16,6 +16,7 @@ import { C } from '@/theme/tokens';
 
 export default function Wardrobe() {
   const g = useGame();
+  const { height } = useWindowDimensions();
   const [sel, setSel] = useState<OutfitId>(g.outfit);
 
   useFocusEffect(
@@ -35,10 +36,10 @@ export default function Wardrobe() {
   return (
     <ScreenShell
       title="옷장"
-      sub="고른 옷은 홈과 여행 엽서에 그대로 보여요."
+      sub="고른 옷은 홈에서 입고 있어요. 여행 옷은 보낼 때 골라요."
       footer={<Btn title={action.title} onPress={action.onPress} disabled={action.disabled} />}
     >
-      <View style={s.prev}>
+      <View style={[s.prev, { height: Math.max(210, Math.min(380, height - 470)) }]}>
         <Image source={IMAGES[outfitImage(g.active, sel)]} style={s.prevImg} contentFit="contain" transition={0} accessibilityLabel={`${eulReul(OUTFITS[sel].name)} 입은 미리보기`} />
       </View>
       <View style={s.row}>
@@ -63,7 +64,7 @@ export default function Wardrobe() {
 }
 
 const s = StyleSheet.create({
-  prev: { height: 210, borderRadius: 22, overflow: 'hidden', alignItems: 'center', justifyContent: 'flex-end', marginBottom: 14, backgroundColor: C.card },
+  prev: { borderRadius: 22, overflow: 'hidden', alignItems: 'center', justifyContent: 'flex-end', marginBottom: 14, backgroundColor: C.card },
   prevImg: { height: '94%', aspectRatio: CHAR_ASPECT },
   row: { flexDirection: 'row', gap: 8, marginBottom: 18 },
 });

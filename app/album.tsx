@@ -1,6 +1,6 @@
 import { useFocusEffect } from 'expo-router';
 import { useCallback } from 'react';
-import { StyleSheet, useWindowDimensions, View } from 'react-native';
+import { Pressable, StyleSheet, View } from 'react-native';
 
 import { Scene } from '@/components/Scene';
 import { ScreenShell } from '@/components/ScreenShell';
@@ -9,7 +9,9 @@ import { Step } from '@/components/ui';
 import { CH } from '@/data/characters';
 import { CITIES, CITY_IDS } from '@/data/cities';
 import { OUTFITS, OUTFIT_IDS } from '@/data/outfits';
+import { useFrame } from '@/lib/frame';
 import { outfitImage } from '@/lib/pet';
+import { openCard } from '@/store/actions';
 import { cardKey, useGame, type Card } from '@/store/game';
 import { C } from '@/theme/tokens';
 
@@ -17,7 +19,7 @@ export default function Album() {
   const cards = useGame((s) => s.cards);
   const newCard = useGame((s) => s.newCard);
   const newKey = newCard ? cardKey(newCard) : null;
-  const colW = (useWindowDimensions().width - 36 - 12) / 2;
+  const colW = (useFrame().width - 36 - 12) / 2;
 
   // The "new" highlight stays while the tab is open; the tab dot clears when leaving.
   useFocusEffect(
@@ -46,7 +48,7 @@ export default function Album() {
   );
 
   return (
-    <ScreenShell title="엽서함" sub="도시와 옷의 조합마다 다른 엽서가 와요." header={header}>
+    <ScreenShell title="엽서함" sub="도시와 옷의 조합마다 다른 엽서가 와요. 엽서를 누르면 편지를 다시 읽을 수 있어요." header={header}>
       <View style={s.grid}>
         {slots.map((x) => {
           const has = got(x);
@@ -57,7 +59,7 @@ export default function Album() {
               w={colW}
               locked={!has}
               isNew={newKey === cardKey(x)}
-              right={has ? OUTFITS[x.o].name : `${OUTFITS[x.o].name} · 아직`}
+              right={OUTFITS[x.o].name}
             />
           );
         })}
@@ -78,8 +80,20 @@ export default function Album() {
 
 function Slot({ card, w, locked, isNew, right }: { card: Card; w: number; locked?: boolean; isNew?: boolean; right: string }) {
   return (
-    <View style={[s.slot, { width: w }, locked && s.locked, isNew && s.new]}>
+    <Pressable
+      onPress={() => openCard(card, !locked)}
+      accessibilityRole="button"
+      accessibilityLabel={`${CITIES[card.c].name} 엽서, ${right}${locked ? ', 아직 없어요' : ''}`}
+      style={({ pressed }) => [s.slot, { width: w }, locked && s.locked, pressed && { opacity: 0.85 }]}
+    >
       <Scene city={card.c} img={outfitImage(card.ch, card.o)} locked={locked} />
+      {isNew ? (
+        <View style={s.new}>
+          <Txt w={700} size={12} lh={1.4} color="#fff">
+            새 엽서
+          </Txt>
+        </View>
+      ) : null}
       <View style={s.lbl}>
         <Txt w={600} size={12}>
           {CITIES[card.c].name}
@@ -88,7 +102,7 @@ function Slot({ card, w, locked, isNew, right }: { card: Card; w: number; locked
           {right}
         </Txt>
       </View>
-    </View>
+    </Pressable>
   );
 }
 
@@ -99,6 +113,6 @@ const s = StyleSheet.create({
   grid: { flexDirection: 'row', flexWrap: 'wrap', gap: 12 },
   slot: { borderRadius: 12, overflow: 'hidden', backgroundColor: '#fff', borderWidth: 1, borderColor: C.line },
   locked: { backgroundColor: C.card, borderColor: C.card },
-  new: { borderWidth: 2, borderColor: C.accent },
+  new: { position: 'absolute', top: 8, left: 8, borderRadius: 999, paddingHorizontal: 9, paddingVertical: 2, backgroundColor: C.accent },
   lbl: { flexDirection: 'row', justifyContent: 'space-between', gap: 6, paddingTop: 6, paddingHorizontal: 9, paddingBottom: 8 },
 });

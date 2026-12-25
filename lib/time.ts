@@ -36,6 +36,15 @@ export const weekKey = (t: number) => {
   return dayKey(monday.getTime());
 };
 
+/** Sunrise and sunset in Korea by month (mid-month, Seoul), as decimal hours. */
+const SUN: readonly (readonly [number, number])[] = [
+  [7.7, 17.6], [7.3, 18.2], [6.7, 18.6], [5.9, 19.1], [5.4, 19.5], [5.2, 19.9],
+  [5.4, 19.9], [5.8, 19.4], [6.2, 18.7], [6.6, 17.9], [7.1, 17.4], [7.6, 17.3],
+];
+
+/** Whether the sky is dark at that hour, for the sun-or-moon icons. */
+export const isDark = (hour: number, month = new Date().getMonth()) => hour < SUN[month][0] || hour >= SUN[month][1];
+
 export const realTod = (t: number): Tod => todOfHour(new Date(t).getHours());
 
 export const minuteOfDay = (t: number) => {

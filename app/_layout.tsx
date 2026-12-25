@@ -9,6 +9,7 @@ import { OverlayHost } from '@/components/overlays/OverlayHost';
 import { TabBar } from '@/components/TabBar';
 import { useInfoLoader } from '@/hooks/useInfo';
 import { APP_FONTS } from '@/lib/fonts';
+import { FRAME_MAX } from '@/lib/frame';
 import { checkIn, tickTrip } from '@/store/actions';
 import { useGame } from '@/store/game';
 import { C } from '@/theme/tokens';
@@ -63,4 +64,4 @@ export default function RootLayout() {
   );
 }
 
-const s = StyleSheet.create({ root: { flex: 1, backgroundColor: C.bg } });
+const s = StyleSheet.create({ root: { flex: 1, width: '100%', maxWidth: FRAME_MAX, alignSelf: 'center', overflow: 'hidden', backgroundColor: C.bg } });

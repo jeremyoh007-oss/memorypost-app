@@ -7,6 +7,7 @@ import type { CityId, DurId, TravelRegion } from '@/data/cities';
 import type { OutfitId } from '@/data/outfits';
 import type { RegionId } from '@/data/regions';
 import type { Tod } from '@/data/tod';
+import { DEMO } from '@/lib/devFlags';
 import { addDays, dayKey, weekKey } from '@/lib/time';
 
 export type CareKey = 'hi' | 'pat' | 'feed';
@@ -29,6 +30,14 @@ export type DevState = {
 };
 
 export type GameData = {
+  /** False until the first-run steps (name, region) are done. */
+  onboarded: boolean;
+  /** Name given to the dog; '' = not named. */
+  petName: string;
+  /** Trips sent so far. The first one takes a minute and costs no ticket. */
+  tripN: number;
+  /** Days with all three cares done, toward the next bonus ticket (0–6). */
+  careDays: number;
   coins: number;
   outfit: OutfitId;
   owned: Partial<Record<OutfitId, true>>;
@@ -59,52 +68,80 @@ type GameStore = GameData & {
   reset: () => void;
 };
 
-/**
- * Demo seed, identical to the prototype's starting state (Lv.4, 84%, 23 days together, 2 postcards, 1 ticket).
- * Replace with a fresh-start seed before release.
- */
+/** A new game: day 1, Lv.1, an empty album and one travel ticket. */
 export const seed = (now = Date.now()): GameData => {
   const today = dayKey(now);
   return {
-    coins: 130,
+    onboarded: false,
+    petName: '',
+    tripN: 0,
+    careDays: 0,
+    coins: 0,
     outfit: 'none',
     owned: { none: true, straw: true, beret: true },
-    bond: 84,
-    lv: 4,
+    bond: 0,
+    lv: 1,
     chars: { dog: true },
     active: 'dog',
-    startedDay: addDays(today, -22),
+    startedDay: today,
     care: {},
     careDay: today,
     tickets: 1,
     ticketWeek: weekKey(now),
     trip: null,
     arrived: null,
-    cards: [
-      { c: 'busan', o: 'straw', ch: 'dog' },
-      { c: 'paris', o: 'beret', ch: 'dog' },
-    ],
+    cards: [],
     newCard: null,
     friendNew: false,
-    pick: { region: '국내', city: 'busan', dur: '3h', wear: 'beret' },
+    pick: { region: '국내', city: 'busan', dur: '1h', wear: 'straw' },
     weatherRegion: 'seoul',
     lastSeenDay: null,
     dev: { todOverride: null, dayOffset: 0, sampleSchedule: false },
   };
 };
 
+/**
+ * `?demo`: 23 days in, Lv.4 and five postcards. Finishing today's care reaches Lv.5 (the cat comes),
+ * and the next postcard is the sixth (the fox comes), so a visitor sees both within a minute or two.
+ */
+export const demoSeed = (now = Date.now()): GameData => ({
+  ...seed(now),
+  onboarded: true,
+  petName: '콩이',
+  tripN: 5,
+  careDays: 4,
+  bond: 90,
+  lv: 4,
+  startedDay: addDays(dayKey(now), -22),
+  cards: [
+    { c: 'busan', o: 'straw', ch: 'dog' },
+    { c: 'paris', o: 'beret', ch: 'dog' },
+    { c: 'seoul', o: 'none', ch: 'dog' },
+    { c: 'newyork', o: 'beret', ch: 'dog' },
+    { c: 'seoul', o: 'beanie', ch: 'dog' },
+  ],
+  pick: { region: '국내', city: 'seoul', dur: '3h', wear: 'straw' },
+});
+
+const start = DEMO ? demoSeed : seed;
+
 export const useGame = create<GameStore>()(
   persist(
     (set) => ({
-      ...seed(),
+      ...start(),
       set: (patch) => set((s) => (typeof patch === 'function' ? patch(s) : patch)),
       setPick: (patch) => set((s) => ({ pick: { ...s.pick, ...patch } })),
       setDev: (patch) => set((s) => ({ dev: { ...s.dev, ...patch } })),
-      reset: () => set(seed()),
+      reset: () => set(start()),
     }),
     {
-      name: 'memorypost-v1',
-      version: 1,
+      name: DEMO ? 'memorypost-demo' : 'memorypost-v1',
+      version: 2,
+      // v1 saves come from people who already used the app: keep their game and skip the first-run steps.
+      migrate: (old, from) => {
+        const s = old as Partial<GameData>;
+        return (from < 2 ? { ...s, onboarded: true, petName: '', tripN: s.cards?.length || 1, careDays: 0 } : s) as GameStore;
+      },
       storage: createJSONStorage(() => AsyncStorage),
       partialize: ({ set: _s, setPick: _p, setDev: _d, reset: _r, ...data }) => data,
     },

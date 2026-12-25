@@ -11,7 +11,7 @@ export type City = {
   bg: ImageKey;
   /** Letter text per outfit. "강아지" is replaced by the friend's name for other characters. */
   letter: Record<OutfitId, string>;
-  /** Domestic only: places to visit together (sample; later from 한국관광공사 TourAPI). */
+  /** Domestic only: well-known places to visit together. Year-round spots only, so nothing goes out of date. */
   places?: [string, string][];
 };
 
@@ -24,7 +24,7 @@ export const CITIES: Record<CityId, City> = {
       beret: '골목 찻집 앞에서 한참 구경했어요. 베레모가 잘 어울린대요!',
       beanie: '바람이 찼는데 털모자 덕분에 하나도 안 추웠어요.',
     },
-    places: [['볼거리', '북촌 한옥마을 · 경복궁'], ['먹을 곳', '한옥 찻집 · 칼국수 골목'], ['이번 달', '궁궐 가을 야간 관람']],
+    places: [['볼거리', '북촌 한옥마을 · 경복궁'], ['먹을 곳', '한옥 찻집 · 칼국수 골목'], ['걷기 좋은 길', '서촌 골목 · 청계천']],
   },
   busan: {
     name: '부산', region: '국내', sub: '바닷가 · 빨간 등대', bg: 'bg_busan',
@@ -34,7 +34,7 @@ export const CITIES: Record<CityId, City> = {
       beret: '빨간 등대 앞에서 사진을 찍었어요. 베레모 쓴 제가 제일 멋있대요.',
       beanie: '바다는 추웠지만 털모자 쓰고 어묵 국물 생각만 했어요.',
     },
-    places: [['볼거리', '해운대 해수욕장 · 감천문화마을'], ['먹을 곳', '돼지국밥 골목 · 밀면 집'], ['이번 달', '바다 불꽃 축제']],
+    places: [['볼거리', '해운대 해수욕장 · 감천문화마을'], ['먹을 곳', '돼지국밥 골목 · 밀면집'], ['걷기 좋은 길', '이기대 해안 산책로 · 청사포']],
   },
   paris: {
     name: '파리', region: '해외', sub: '카페 거리', bg: 'bg_paris',
@@ -58,7 +58,7 @@ export const CITIES: Record<CityId, City> = {
 
 export const CITY_IDS = Object.keys(CITIES) as CityId[];
 
-export type DurId = '1h' | '3h' | '8h';
+export type DurId = '1m' | '1h' | '3h' | '8h';
 export type Duration = { k: DurId; label: string; sub: string; reward: number; hours: number };
 
 export const DURS: Duration[] = [
@@ -67,4 +67,7 @@ export const DURS: Duration[] = [
   { k: '8h', label: '8시간', sub: '자고 일어나면', reward: 40, hours: 8 },
 ];
 
-export const durOf = (k: DurId): Duration => DURS.find((d) => d.k === k) ?? DURS[1];
+/** The very first trip: short, so the first postcard arrives while the app is still open. */
+export const FIRST_DUR: Duration = { k: '1m', label: '1분', sub: '첫 여행', reward: 0, hours: 1 / 60 };
+
+export const durOf = (k: DurId): Duration => (k === FIRST_DUR.k ? FIRST_DUR : (DURS.find((d) => d.k === k) ?? DURS[1]));

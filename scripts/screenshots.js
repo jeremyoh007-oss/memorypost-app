@@ -1,64 +1,118 @@
-// Usage: EXPO_PUBLIC_DEV_MENU=1 npx expo export --platform web && node scripts/serve-dist.js $PWD/dist 8081 &
-//        NODE_PATH=$(npm root -g) node scripts/screenshots.js docs/screens   (needs Playwright + Chromium)
-const { chromium } = require('playwright');
-const OUT = process.argv[2] || '/home/user/memorypost-app/docs/screens';
+// Takes the pictures in docs/screens from the built web app (390×844), first run included.
+// Usage: npm run export:web
+//        node scripts/serve-dist.js <absolute path of dist> 8081        (leave it running)
+//        node scripts/screenshots.js docs/screens
+// Needs Chrome and puppeteer-core. If it is installed elsewhere, set PUPPETEER to that folder and CHROME to chrome.exe.
+const puppeteer = require(process.env.PUPPETEER || 'puppeteer-core');
+const path = require('path');
+
+const OUT = path.resolve(process.argv[2] || 'docs/screens');
+const BASE = process.argv[3] || 'http://localhost:8081';
+const CHROME = process.env.CHROME || 'C:/Program Files/Google/Chrome/Application/chrome.exe';
 const wait = (ms) => new Promise((r) => setTimeout(r, ms));
+
+/** A fresh visitor whose clock reads `hour`:20 today. */
+async function visitor(browser, hour, height = 844) {
+  const page = await (await browser.createBrowserContext()).newPage();
+  await page.setViewport({ width: 390, height, deviceScaleFactor: 2, isMobile: true, hasTouch: true });
+  await page.emulateTimezone('Asia/Seoul');
+  await page.evaluateOnNewDocument((h) => {
+    const Real = Date;
+    const n = new Real();
+    const off = new Real(n.getFullYear(), n.getMonth(), n.getDate(), h, 20).getTime() - Real.now();
+    window.Date = class extends Real {
+      constructor(...a) {
+        if (a.length) super(...a);
+        else super(Real.now() + off);
+      }
+      static now() {
+        return Real.now() + off;
+      }
+    };
+  }, hour);
+  page.on('pageerror', (e) => console.log('pageerror:', e.message));
+  return page;
+}
+
+/** Taps a button or tab by its text or label. The last match is the one on top. */
+async function tap(page, text, after = 900) {
+  const at = await page.evaluate((t) => {
+    const list = [...document.querySelectorAll('[role=button],[role=tab]')].filter((e) => {
+      const name = `${e.getAttribute('aria-label') || ''}|${(e.innerText || '').trim()}`;
+      return e.getBoundingClientRect().width > 0 && name.split('|').some((x) => x === t || (t.endsWith('…') && x.startsWith(t.slice(0, -1))) || (t.startsWith('…') && x.endsWith(t.slice(1))));
+    });
+    const e = list[list.length - 1];
+    if (!e) return null;
+    e.scrollIntoView({ block: 'center' });
+    const r = e.getBoundingClientRect();
+    return [r.x + r.width / 2, r.y + r.height / 2];
+  }, text);
+  if (!at) throw new Error(`button not found: ${text}`);
+  await wait(120);
+  await page.touchscreen.tap(...at);
+  await wait(after);
+}
+
 (async () => {
-  const browser = await chromium.launch();
-  const ctx = await browser.newContext({ viewport: { width: 390, height: 844 }, deviceScaleFactor: 2, timezoneId: 'Asia/Seoul', locale: 'ko-KR', hasTouch: false });
-  const page = await ctx.newPage();
-  const logs = [];
-  page.on('console', (m) => { if (m.type() === 'error' || m.type() === 'warning') logs.push(m.type() + ': ' + m.text()); });
-  page.on('pageerror', (e) => logs.push('pageerror: ' + e.message));
-  await page.goto('http://localhost:8081/');
-  await page.evaluate(() => localStorage.clear());
-  await page.reload();
-  await wait(3500);
-  const shot = async (name) => { await page.screenshot({ path: `${OUT}/${name}.png` }); console.log('shot', name); };
-  const longPress = async (loc) => { const b = await loc.boundingBox(); await page.mouse.move(b.x + b.width / 2, b.y + b.height / 2); await page.mouse.down(); await wait(900); await page.mouse.up(); await wait(500); };
-  const dateLoc = page.getByText(/\d+월 \d+일 .요일/).first();
-  const dev = async (label) => { await longPress(dateLoc); await page.getByText(label, { exact: true }).last().click(); await wait(800); };
-  // sample schedule on + day
-  await longPress(dateLoc);
-  await page.getByText('예시 일정 켜기', { exact: true }).click(); await wait(300);
-  await page.getByText('오후', { exact: true }).last().click(); await wait(1200);
-  await shot('01-home-day');
-  await page.setViewportSize({ width: 390, height: 1900 }); await wait(800); await shot('01b-home-day-full'); await page.setViewportSize({ width: 390, height: 844 }); await wait(600);
-  await dev('밤'); await wait(800);
-  await shot('02-home-night');
-  await dev('오후'); await wait(3000);
-  await page.getByText('보내기', { exact: true }).first().click(); await wait(900);
-  await shot('03-travel-sheet');
-  await page.getByText(/차림으로 .* 보내기/).click(); await wait(1600);
-  await shot('03b-depart');
-  await wait(3000);
-  await shot('03c-on-trip');
-  await page.getByText('바로 도착', { exact: true }).click(); await wait(1200);
-  await page.getByText('열어 보기', { exact: true }).click(); await wait(800);
-  await shot('04a-envelope');
-  await page.getByLabel('봉투 열기').click({ force: true }); await wait(1500);
-  await shot('04-postcard-front');
-  await page.getByText('뒷면 보기', { exact: true }).click(); await wait(1200);
-  await shot('04b-postcard-back');
-  await page.getByText('엽서함에 넣기', { exact: true }).click(); await wait(2500);
-  await page.getByRole('tab', { name: '엽서함' }).click(); await wait(1200);
-  await shot('05-album');
-  await page.getByRole('tab', { name: '옷장' }).click(); await wait(1200);
-  await shot('06-wardrobe');
-  await page.getByRole('tab', { name: '친구들' }).click(); await wait(1200);
-  await shot('07-friends');
-  await page.getByText('4,400원', { exact: true }).first().click(); await wait(700);
-  await shot('07b-store-sheet');
-  await page.getByText('구매', { exact: true }).click(); await wait(300);
-  await shot('07c-paying');
-  await wait(1800);
-  await shot('08-purchase-complete');
-  await page.getByText('이제 같이 해 봐요!', { exact: true }).click(); await wait(1500);
-  await shot('09-home-lion');
-  await dev('2일 뒤'); await wait(1500);
-  await shot('10-home-sad-2days');
-  await page.getByRole('tab', { name: '친구들' }).click(); await wait(1000);
-  await shot('11-friends-after');
-  console.log(logs.slice(0, 30).join('\n'));
+  const browser = await puppeteer.launch({ executablePath: CHROME, headless: 'new', args: ['--lang=ko-KR'] });
+  const shot = async (page, name) => {
+    await page.screenshot({ path: path.join(OUT, `${name}.png`) });
+    console.log('shot', name);
+  };
+  const open = async (page, url) => {
+    await page.goto(BASE + url, { waitUntil: 'networkidle2', timeout: 90_000 });
+    await wait(2500);
+  };
+
+  // first run, on a new save
+  const a = await visitor(browser, 14);
+  await open(a, '/');
+  await shot(a, '01-first-hello');
+  await tap(a, '만나러 가기');
+  await tap(a, '보리');
+  await shot(a, '02-first-name');
+  await tap(a, '보리로 할게요');
+  await tap(a, '경기도');
+  await shot(a, '03-first-region');
+  await tap(a, '보리와 시작하기', 4500);
+  await shot(a, '04-home-first-day');
+
+  // the lived-in state (?demo): a trip, its postcard, the hidden friend
+  const b = await visitor(browser, 14);
+  await open(b, '/?demo');
+  await shot(b, '10-home-day');
+  await tap(b, '보내기');
+  await shot(b, '11-travel-sheet');
+  await tap(b, '…로 보내기', 1300);
+  await shot(b, '12-depart');
+  await wait(3200);
+  await shot(b, '13-on-trip');
+  await tap(b, '바로 도착…', 1300);
+  await shot(b, '14-arrived');
+  await tap(b, '열어 보기');
+  await shot(b, '15-envelope');
+  await tap(b, '봉투 열기', 1600);
+  await shot(b, '16-postcard-front');
+  await tap(b, '편지 읽기', 1200);
+  await shot(b, '17-postcard-back');
+  await tap(b, '엽서함에 넣기', 3800);
+  await shot(b, '18-new-friend');
+  await tap(b, '나중에');
+  await tap(b, '엽서함', 1300);
+  await shot(b, '20-album');
+  await tap(b, '옷장', 1300);
+  await shot(b, '21-wardrobe');
+  await tap(b, '친구들', 1300);
+  await shot(b, '22-friends');
+  await tap(b, '4,400원');
+  await shot(b, '23-store-sheet');
+
+  const c = await visitor(browser, 22);
+  await open(c, '/?demo');
+  await shot(c, '30-home-night');
+
   await browser.close();
-})().catch((e) => { console.error(e); process.exit(1); });
+})().catch((e) => {
+  console.error(e);
+  process.exit(1);
+});
