@@ -31,7 +31,7 @@ export default function Friends() {
         ))}
       </View>
       <Txt size={12} color={C.ink3} center style={{ marginTop: 12, marginHorizontal: 4 }}>
-        {'뽑기는 없어요. 가격과 판매 기간은 미리 알려 드려요.\n숨은 친구는 팔지 않아요.'}
+        {'뽑기는 없어요. 가격과 판매 기간은 미리 알려 드려요.\n숨은 친구는 팔지 않아요.\n친구와 도시 그림은 AI 도구로 그렸어요.'}
       </Txt>
     </ScreenShell>
   );

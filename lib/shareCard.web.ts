@@ -43,7 +43,7 @@ function wrap(x: CanvasRenderingContext2D, text: string, max: number): string[] 
 export async function drawCard(card: Card, petName: string): Promise<Blob> {
   const letter = letterFor(card);
   const [bg, pet] = await Promise.all([load(srcOf(CITIES[card.c].bg)), load(srcOf(outfitImage(card.ch, card.o)))]);
-  await Promise.all([document.fonts.load(`42px ${LETTER}`, letter), document.fonts.load(`600 28px ${SANS}`, '추억 우체국')]).catch(() => {});
+  await Promise.all([document.fonts.load(`42px ${LETTER}`, letter), document.fonts.load(`600 28px ${SANS}`, `추억 우체국 · AI로 그린 그림 ${CITIES[card.c].name}에서 보냄`)]).catch(() => {});
 
   const cv = document.createElement('canvas');
   cv.width = W;
@@ -136,7 +136,7 @@ export async function drawCard(card: Card, petName: string): Promise<Blob> {
   x.font = `600 28px ${SANS}`;
   x.fillText(`${CITIES[card.c].name}에서 보냄`, lx + lw, p.y + p.h - 44);
   x.textAlign = 'left';
-  x.fillText('추억 우체국', lx, p.y + p.h - 44);
+  x.fillText('추억 우체국 · AI로 그린 그림', lx, p.y + p.h - 44);
 
   return new Promise((resolve, reject) => cv.toBlob((b) => (b ? resolve(b) : reject(new Error('no blob'))), 'image/png'));
 }

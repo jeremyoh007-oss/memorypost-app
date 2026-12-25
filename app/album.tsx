@@ -1,6 +1,6 @@
 import { useFocusEffect } from 'expo-router';
 import { useCallback } from 'react';
-import { Pressable, StyleSheet, View } from 'react-native';
+import { Platform, Pressable, StyleSheet, View } from 'react-native';
 
 import { Scene } from '@/components/Scene';
 import { ScreenShell } from '@/components/ScreenShell';
@@ -14,6 +14,12 @@ import { outfitImage } from '@/lib/pet';
 import { openCard } from '@/store/actions';
 import { cardKey, useGame, type Card } from '@/store/game';
 import { C } from '@/theme/tokens';
+
+// Everything is kept on the device (no account), so say what would erase it.
+const KEPT_ON =
+  Platform.OS === 'web'
+    ? '엽서와 기록은 이 브라우저에만 남아요.\n방문 기록과 사이트 데이터를 지우면 함께 사라져요.'
+    : '엽서와 기록은 이 휴대폰에만 남아요.\n앱을 지우면 함께 사라져요.';
 
 export default function Album() {
   const cards = useGame((s) => s.cards);
@@ -74,6 +80,9 @@ export default function Album() {
           </View>
         </>
       )}
+      <Txt size={12} color={C.ink3} center style={{ marginTop: 18, marginHorizontal: 4 }}>
+        {KEPT_ON}
+      </Txt>
     </ScreenShell>
   );
 }
