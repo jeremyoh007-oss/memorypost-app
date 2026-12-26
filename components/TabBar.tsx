@@ -1,4 +1,3 @@
-import { BlurView } from 'expo-blur';
 import type { BottomTabBarProps } from 'expo-router/js-tabs';
 import { Platform, Pressable, StyleSheet, View } from 'react-native';
 
@@ -16,15 +15,13 @@ const TABS: Record<string, { label: string; Icon: typeof IconHome }> = {
 
 export const TAB_BAR_BASE = 58;
 
-/** iOS-like translucent tab bar from the prototype (4 columns, thin icons, accent dot). */
+/** White tab bar (4 columns, thin icons, accent dot). */
 export function TabBar({ state, navigateToTab, insets }: BottomTabBarProps) {
   const albumDot = useGame((s) => !!s.newCard);
   const friendDot = useGame((s) => s.friendNew);
   const bottom = Math.max(insets.bottom, Platform.OS === 'web' ? 18 : 10);
   return (
     <View style={[s.bar, { paddingBottom: bottom }]}>
-      {Platform.OS !== 'android' ? <BlurView intensity={60} tint="light" style={StyleSheet.absoluteFill} /> : null}
-      <View style={[StyleSheet.absoluteFill, { backgroundColor: Platform.OS === 'android' ? 'rgba(255,255,255,0.97)' : C.tabBar }]} />
       {state.routes.map((route, i) => {
         const t = TABS[route.name];
         if (!t) return null;
@@ -41,7 +38,7 @@ export function TabBar({ state, navigateToTab, insets }: BottomTabBarProps) {
             style={s.item}
           >
             <t.Icon size={24} color={color} />
-            <Txt w={500} size={10.5} color={color} lh={1.3}>
+            <Txt w={500} size={12} color={color} lh={1.25}>
               {t.label}
             </Txt>
             {dot && <View style={s.dot} />}
@@ -59,6 +56,7 @@ const s = StyleSheet.create({
     right: 0,
     bottom: 0,
     flexDirection: 'row',
+    backgroundColor: C.bg,
     paddingTop: 8,
     paddingHorizontal: 8,
     borderTopWidth: StyleSheet.hairlineWidth,

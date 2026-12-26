@@ -51,7 +51,7 @@ const s = StyleSheet.create({
   panel: {
     backgroundColor: C.bg,
     paddingTop: 8,
-    paddingHorizontal: 16,
+    paddingHorizontal: 18,
     gap: 12,
     zIndex: 3,
   },

@@ -106,6 +106,9 @@ export const DUST_LABEL: Record<Dust, { text: string; color: string; sub: string
   verybad: { text: '매우 나쁨', color: '#D9654B', sub: '바깥 활동은 줄여요', line: '오늘은 집에서 같이 쉬어요. 먼지가 정말 많아요' },
 };
 
+/** From this many degrees between the day's high and low, the pet suggests a jacket. */
+export const WIDE_GAP = 8;
+
 export const rainSub = (pop: number) => (pop < 30 ? '우산은 두고 가도 돼요' : pop < 60 ? '작은 우산 챙겨요' : '우산 꼭 챙겨요');
 export const rainLine = (pop: number) =>
   pop < 30 ? '비 소식 없어요. 빨래 널어도 돼요' : pop < 60 ? '비가 올 수도 있어요. 작은 우산 챙겨요' : '오늘은 비가 와요. 우산 꼭 챙겨요';

@@ -1,19 +1,20 @@
 import { DEV_TOOLS } from '@/lib/devFlags';
 import { Image } from 'expo-image';
-import { Pressable, StyleSheet, useWindowDimensions, View } from 'react-native';
+import { Pressable, StyleSheet, View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
 import { SkyIcon } from '@/components/Icons';
 import { Txt } from '@/components/Txt';
-import { CH } from '@/data/characters';
+import { nameOf } from '@/data/characters';
 import { CITIES } from '@/data/cities';
 import { HEAD, IMAGES } from '@/data/images';
 import { OUTFITS } from '@/data/outfits';
 import { TOD, type Tod } from '@/data/tod';
-import { eulReul } from '@/lib/korean';
+import { useFrame } from '@/lib/frame';
+import { eulReul, waGwa } from '@/lib/korean';
 import { outfitImage, poseImage, type Pose } from '@/lib/pet';
-import { dateLabel, daysBetween, dayKey, remainLabel } from '@/lib/time';
-import { bondInfo, nextEvent, nowMs, petTap, scheduleEvents, scheduleKnown } from '@/store/actions';
+import { dateLabel, daysBetween, dayKey, isDark, remainLabel } from '@/lib/time';
+import { bondInfo, nextEvent, nowMs, petTap, scheduleEvents, scheduleKnown, wornOutfit } from '@/store/actions';
 import { useGame } from '@/store/game';
 import { setUI, useUI } from '@/store/ui';
 import { SKY_LABEL } from '@/services/weather';
@@ -26,7 +27,7 @@ export const HERO_H = 400;
 
 /** The room: greeting, date, brief, bond ring, and the pet (or the "on a trip" card). */
 export function Hero({ tod, now, minute }: { tod: Tod; now: number; minute: number }) {
-  const { width } = useWindowDimensions();
+  const { width } = useFrame();
   const insets = useSafeAreaInsets();
   const g = useGame();
   const bubble = useUI((s) => s.bubble);
@@ -37,12 +38,12 @@ export function Hero({ tod, now, minute }: { tod: Tod; now: number; minute: numb
   useUI((s) => s.calStatus);
   const night = tod === 'night';
 
-  const W = Math.min(width, 520);
-  const petW = W * 0.44;
+  const petW = width * 0.44;
   const petH = petW * (635 / 470);
   const pose: Pose = tempPose ?? (sad ? 'sad' : night ? 'sleep' : 'idle');
-  const img = poseImage(g.active, pose, g.outfit);
-  const bubbleBottom = 34 + petH * (HEAD[img] ?? 0.8) + 10;
+  const worn = wornOutfit(g);
+  const img = poseImage(g.active, pose, worn);
+  const bubbleBottom = 34 + petH * (HEAD[img] ?? 0.8) + (worn === 'none' ? 10 : 15); // hats reach a little higher
   const days = daysBetween(g.startedDay, dayKey(now)) + 1;
 
   const known = scheduleKnown();
@@ -52,7 +53,7 @@ export function Hero({ tod, now, minute }: { tod: Tod; now: number; minute: numb
   const onLongPressDate = DEV_TOOLS ? () => setUI({ sheet: 'debug' }) : undefined;
 
   const trip = g.trip;
-  const ch = CH[g.active];
+  const name = nameOf(g.active, g.petName);
 
   return (
     <View style={[s.hero, { height: HERO_H + Math.max(0, top - 56), backgroundColor: night ? C.night : C.bg }]}>
@@ -69,12 +70,12 @@ export function Hero({ tod, now, minute }: { tod: Tod; now: number; minute: numb
               {TOD[tod].greet}
             </Txt>
           </View>
-          <BondPill lv={g.lv} bond={g.bond} days={days} night={night} onPress={bondInfo} />
+          <BondPill lv={g.lv} bond={g.bond} label={g.petName ? `${waGwa(g.petName)} ${days}일째` : `함께한 지 ${days}일`} night={night} onPress={bondInfo} />
         </View>
         <View style={s.brief}>
           {weather && briefTemp !== null ? (
             <>
-              <SkyIcon sky={weather.sky} night={night} size={16} />
+              <SkyIcon sky={weather.sky} night={night || isDark(Math.floor(minute / 60))} size={16} />
               <Txt w={500} size={13} color={night ? 'rgba(255,255,255,0.9)' : C.ink}>
                 {briefTemp}° {SKY_LABEL[weather.sky]}
               </Txt>
@@ -98,7 +99,8 @@ export function Hero({ tod, now, minute }: { tod: Tod; now: number; minute: numb
                 {CITIES[trip.c].name} 여행 중
               </Txt>
               <Txt size={12.5} color={C.ink2}>
-                {trip.ch === 'dog' ? `${OUTFITS[trip.o].name} 차림` : `${CH[trip.ch].name}${trip.o !== 'none' ? ` · ${OUTFITS[trip.o].name}` : ''}`} · 도착까지{' '}
+                {nameOf(trip.ch, g.petName)}
+                {trip.o !== 'none' ? ` · ${OUTFITS[trip.o].name}` : ''} · 돌아오기까지{' '}
                 {remainLabel(trip.endsAt - Math.max(now, nowMs()))}
               </Txt>
             </View>
@@ -108,7 +110,7 @@ export function Hero({ tod, now, minute }: { tod: Tod; now: number; minute: numb
         <>
           <Bubble text={bubble.text} k={bubble.key} bottom={bubbleBottom} />
           <View style={[s.petWrap, { left: (width - petW) / 2 }]}>
-            <Pet img={img} width={petW} onPress={petTap} label={`${eulReul(ch.name)} 쓰다듬기`} />
+            <Pet img={img} width={petW} onPress={petTap} label={`${eulReul(name)} 쓰다듬기`} />
           </View>
           <Hearts x={width / 2} y={HERO_H - 34 - petH * 0.7 + Math.max(0, top - 56)} spread={petW} />
         </>
@@ -119,7 +121,7 @@ export function Hero({ tod, now, minute }: { tod: Tod; now: number; minute: numb
 
 const s = StyleSheet.create({
   hero: { position: 'relative', overflow: 'hidden' },
-  hello: { position: 'absolute', left: 22, right: 22, zIndex: 3 },
+  hello: { position: 'absolute', left: 18, right: 18, zIndex: 3 },
   helloRow: { flexDirection: 'row', justifyContent: 'space-between', alignItems: 'flex-start', gap: 12 },
   brief: { flexDirection: 'row', alignItems: 'center', gap: 6, marginTop: 4 },
   dot: { width: 3, height: 3, borderRadius: 2, opacity: 0.4 },

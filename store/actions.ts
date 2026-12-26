@@ -4,18 +4,18 @@
  */
 import { router } from 'expo-router';
 
-import { CH, CHAR_IDS, NIGHT_PAT_LINES, PAT_LINES, type CharId } from '@/data/characters';
-import { CITIES, durOf } from '@/data/cities';
+import { CH, CHAR_IDS, NIGHT_PAT_LINES, nameOf, PAT_LINES, type CharId } from '@/data/characters';
+import { CITIES, durOf, FIRST_DUR } from '@/data/cities';
 import { hasOutfit, OUTFITS, OUTFIT_IDS, type OutfitId } from '@/data/outfits';
-import { regionName } from '@/data/regions';
+import { regionName, type RegionId } from '@/data/regions';
 import { SAMPLE_EVENTS } from '@/data/samples';
 import { NIGHT_HELLO, TOD, type Tod } from '@/data/tod';
-import { eulReul, eunNeun, iGa } from '@/lib/korean';
+import { eulReul, eunNeun, ieyo, iGa } from '@/lib/korean';
 import type { Pose } from '@/lib/pet';
 import { dayKey, daysBetween, effectiveNow, hmToMin, minuteOfDay, realTod, spokenTime, weekKey } from '@/lib/time';
 import type { CalendarEvent } from '@/services/calendar';
-import { DUST_LABEL, rainLine, SKY_AND } from '@/services/weather';
-import { CARE_KEYS, cardKey, game, useGame, type CareKey, type GameData } from './game';
+import { DUST_LABEL, rainLine, SKY_AND, WIDE_GAP } from '@/services/weather';
+import { CARE_KEYS, cardKey, demoSeed, game, useGame, type Card, type CareKey, type GameData } from './game';
 import { setUI, ui } from './ui';
 
 // ---------- clock ----------
@@ -71,7 +71,7 @@ function tempPose(p: Pose, ms: number) {
   later(() => setUI({ tempPose: null }), ms);
 }
 function happyFace() {
-  if (game().outfit === 'none' && currentTod() !== 'night') tempPose('happy', 1400);
+  if (wornOutfit(game()) === 'none' && currentTod() !== 'night') tempPose('happy', 1400);
 }
 
 // ---------- lines ----------
@@ -83,13 +83,15 @@ export function helloLine(tod: Tod = currentTod()): string {
     return `좋은 아침! 오늘 ${eunNeun(regionName(game().weatherRegion))} ${SKY_AND[w.sky]} ${w.temp}도래요`;
   }
   if (!scheduleKnown()) {
-    return w ? `어서 와! 지금 ${eunNeun(regionName(game().weatherRegion))} ${SKY_AND[w.sky]} ${w.temp}도래요` : '어서 와! 오늘도 반가워요';
+    return w ? `어서 와요! 지금 ${eunNeun(regionName(game().weatherRegion))} ${SKY_AND[w.sky]} ${w.temp}도래요` : '어서 와요! 오늘도 반가워요';
   }
   const nx = nextEvent();
-  return nx ? `어서 와! ${spokenTime(hmToMin(nx.start))}에 ${nx.title} 있어요` : '어서 와! 오늘은 남은 일정이 없어요';
+  return nx ? `어서 와요! ${spokenTime(hmToMin(nx.start))}에 ${nx.title} 있어요` : '어서 와요! 오늘은 남은 일정이 없어요';
 }
 
-const activeName = () => CH[game().active].name;
+const activeName = () => nameOf(game().active, game().petName);
+/** What the pet has on: the travel outfit until its postcard is opened and kept, otherwise the wardrobe pick. */
+export const wornOutfit = (g: GameData): OutfitId => (g.arrived && g.arrived.ch === g.active ? g.arrived.o : g.outfit);
 
 // ---------- pet & care ----------
 export function greet() {
@@ -100,13 +102,13 @@ export function greet() {
     say(NIGHT_HELLO);
     return;
   }
-  if (g.outfit === 'none') tempPose('wave', 2600);
+  if (wornOutfit(g) === 'none') tempPose('wave', 2600);
   else bounce('hop');
   say(helloLine());
 }
 
 function welcome() {
-  setUI({ sad: false, tempPose: game().outfit === 'none' ? 'happy' : null });
+  setUI({ sad: false, tempPose: wornOutfit(game()) === 'none' ? 'happy' : null });
   bounce('hop');
   hearts(4);
   say('기다렸어요! 걱정 마요, 다 그대로예요');
@@ -155,14 +157,20 @@ export function addBond(n: number) {
   set({ bond, lv });
 }
 
+/** Every seventh day with all three cares done brings an extra travel ticket. */
+export const CARE_TICKET_DAYS = 7;
+
 function careDone(k: CareKey) {
   const g = game();
   if (g.care[k]) return;
   const care = { ...g.care, [k]: true as const };
   set({ care });
   if (CARE_KEYS.every((x) => care[x])) {
+    const days = g.careDays + 1;
+    const bonus = days >= CARE_TICKET_DAYS;
+    set(bonus ? { careDays: 0, tickets: g.tickets + 1 } : { careDays: days });
     setTimeout(() => {
-      toast('오늘의 돌봄 완료 · 친밀도가 올랐어요');
+      toast(bonus ? `돌봄 ${CARE_TICKET_DAYS}일을 채워 여행 티켓을 받았어요` : '오늘의 돌봄 완료 · 친밀도가 올랐어요');
       addBond(10);
       if (!game().trip) say('오늘도 고마워요! 내일 또 와요');
     }, 1000);
@@ -197,7 +205,7 @@ export function bondInfo() {
   toast(`친밀도 Lv.${g.lv} · 다음 단계까지 ${100 - g.bond}%`);
 }
 
-export function infoTap(kind: 'weather' | 'dust' | 'rain' | 'sched', title?: string) {
+export function infoTap(kind: 'weather' | 'dust' | 'gap' | 'rain' | 'sched', title?: string) {
   const w = ui().weather;
   let line = '';
   if (kind === 'weather') {
@@ -205,9 +213,11 @@ export function infoTap(kind: 'weather' | 'dust' | 'rain' | 'sched', title?: str
       ? '날씨를 불러오고 있어요'
       : currentTod() === 'night'
         ? `내일 아침은 ${w.min}도래요. 따뜻하게 입어요`
-        : `${w.pop < 30 ? '오늘은 우산 안 챙겨도 돼요' : '오늘은 우산 챙겨요'}. ${w.max - w.min >= 8 ? '저녁엔 쌀쌀하니 겉옷 챙겨요' : '하루 종일 비슷한 날씨예요'}`;
+        : `${w.pop < 30 ? '오늘은 우산 안 챙겨도 돼요' : '오늘은 우산 챙겨요'}. ${w.max - w.min >= WIDE_GAP ? '저녁엔 쌀쌀하니 겉옷 챙겨요' : '하루 종일 비슷한 날씨예요'}`;
   } else if (kind === 'dust') {
     line = w?.dust ? DUST_LABEL[w.dust].line : '미세먼지 소식은 곧 알려 줄게요';
+  } else if (kind === 'gap') {
+    line = !w ? '날씨를 불러오고 있어요' : w.max - w.min >= WIDE_GAP ? `아침저녁으로 ${w.max - w.min}도나 달라요. 겉옷 챙겨요` : '하루 종일 기온이 비슷해요';
   } else if (kind === 'rain') {
     line = w ? rainLine(w.pop) : '날씨를 불러오고 있어요';
   } else {
@@ -259,17 +269,23 @@ export const penguinDaysLeft = () => {
 export function openTravel() {
   const g = game();
   if (g.trip || g.arrived) return;
-  g.setPick({ wear: hasOutfit(g.owned, g.lv, g.outfit) && g.outfit !== 'none' ? g.outfit : 'beret' });
+  const wear = hasOutfit(g.owned, g.lv, g.outfit) && g.outfit !== 'none' ? g.outfit : g.pick.wear;
+  g.setPick(isFirstTrip() ? { wear, dur: FIRST_DUR.k } : { wear, dur: g.pick.dur === FIRST_DUR.k ? '1h' : g.pick.dur });
   setUI({ sheet: 'travel' });
 }
+
+/** The first trip takes a minute and costs no ticket, so everyone sees a postcard arrive on day 1. */
+export const isFirstTrip = () => game().tripN === 0;
 
 export function send() {
   const g = game();
   if (g.trip) return;
-  const d = durOf(g.pick.dur);
+  const first = isFirstTrip();
+  const d = first ? FIRST_DUR : durOf(g.pick.dur);
   const start = nowMs();
   const trip = { c: g.pick.city, o: g.pick.wear, d: d.k, ch: g.active, startedAt: start, endsAt: start + d.hours * 3_600_000 };
-  set({ trip, tickets: Math.max(0, g.tickets - 1) });
+  set({ trip, tripN: g.tripN + 1, tickets: first ? g.tickets : Math.max(0, g.tickets - 1) });
+  if (first) setTimeout(tickTrip, d.hours * 3_600_000 + 500);
   setUI({ sheet: null, depart: trip, bubble: { text: null, key: ui().bubble.key + 1 }, tempPose: null });
   router.navigate('/');
   setTimeout(() => {
@@ -306,7 +322,7 @@ export function keep() {
   set({ cards, newCard: isNew ? card : g.newCard, arrived: null });
   setUI({ mailOpen: false });
   const fox = CH.fox;
-  if (fox.need && cards.length >= fox.need && !g.chars.fox) setTimeout(() => unlockChar('fox', '엽서 6종 모으기 달성'), 1600);
+  if (fox.need && cards.length >= fox.need && !g.chars.fox) setTimeout(() => unlockChar('fox', `서로 다른 엽서 ${fox.need}장 모으기 달성`), 1600);
   toast('엽서함에 넣었어요');
   say(isNew ? '엽서 마음에 들어요? 다음엔 다른 옷 입고 갈래요' : '또 가도 좋았어요!');
   bounce('hop');
@@ -321,6 +337,32 @@ export function wearOutfit(o: OutfitId) {
   set({ outfit: o });
   setUI({ tempPose: null });
   toast(`${OUTFITS[o].name} 입었어요`);
+}
+
+/** Tapping an album slot: read a kept postcard again, or hear how to get a missing one. */
+export function openCard(card: Card, have: boolean) {
+  if (have) setUI({ viewCard: card });
+  else toast(`${CITIES[card.c].name}에 ${OUTFITS[card.o].name} 차림으로 보내면 받을 수 있어요`);
+}
+
+// ---------- first run ----------
+/** Ends the first-run steps: the name and region are saved and the pet says hello by name. */
+export function finishWelcome(petName: string, weatherRegion: RegionId) {
+  const today = dayKey(nowMs());
+  if (weatherRegion !== game().weatherRegion) setUI({ weather: null, weatherFailed: false });
+  set({ onboarded: true, petName, weatherRegion, startedDay: today, lastSeenDay: today });
+  scrollHomeTop();
+  tempPose('wave', 2600);
+  bounce('hop');
+  hearts(3);
+  say(`안녕하세요! 저는 ${ieyo(activeName())}`);
+}
+
+/** 이름 바꾸기, from the dog's card on the friends tab. */
+export function renamePet(petName: string) {
+  set({ petName });
+  setUI({ sheet: null });
+  toast(`이제 ${petName}${ieyo(petName).slice(petName.length)}`);
 }
 
 // ---------- session ----------
@@ -346,6 +388,7 @@ export function checkIn(kind: 'launch' | 'resume' | 'sim') {
   }
   set(patch);
   if (g.trip && t >= g.trip.endsAt) arrive(true);
+  if (!g.onboarded) return; // the first-run steps greet instead
   if (kind === 'resume' && gap < 1) return;
   if (gap >= 2) {
     setUI({ sad: true, tempPose: null });
@@ -383,12 +426,23 @@ export function devAway(days: number) {
   else if (!game().arrived) toast('하루만 비운 날에는 알림을 보내지 않아요');
 }
 
+/** Loads the `?demo` state into the current save (dev menu). */
+export function devDemo() {
+  set(demoSeed(nowMs()));
+  setUI({ sheet: null, viewCard: null, sad: false, tempPose: null });
+  router.navigate('/');
+  scrollHomeTop();
+  toast('시연 상태를 불러왔어요');
+  setTimeout(greet, 300);
+}
+
 export function devReset() {
   useGame.getState().reset();
-  setUI({ sheet: null, mailOpen: false, adOpen: false, storeFor: null, newFriend: null, depart: null, sad: false, tempPose: null, push: null });
+  setUI({ sheet: null, mailOpen: false, viewCard: null, adOpen: false, storeFor: null, newFriend: null, depart: null, sad: false, tempPose: null, push: null });
   router.navigate('/');
   scrollHomeTop();
   game().set({ lastSeenDay: dayKey(nowMs()) });
+  if (!game().onboarded) return; // the first-run steps open again
   toast('처음 상태로 돌아왔어요');
   setTimeout(greet, 300);
 }

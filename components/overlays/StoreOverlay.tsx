@@ -33,7 +33,7 @@ export function StoreOverlay() {
     const r = await purchases.purchase(c.productId);
     setUI({ storeFor: null });
     setBusy(false);
-    if (r.ok) unlockChar(k, `${limited ? '겨울 한정판 · ' : ''}${c.price} 더미 결제 완료`, 'buy');
+    if (r.ok) unlockChar(k, `${limited ? '겨울 한정판 · ' : ''}${c.price} 시연용 결제 완료`, 'buy');
     else if (r.reason !== 'cancelled') toast('결제를 마치지 못했어요. 잠시 후 다시 해 봐요');
   };
 
@@ -42,7 +42,7 @@ export function StoreOverlay() {
       <Pressable style={StyleSheet.absoluteFill} onPress={() => !busy && setUI({ storeFor: null })} accessibilityLabel="닫기" />
       <View style={s.box}>
         <Txt w={600} size={12} color="#5f6368" style={{ marginBottom: 10 }}>
-          스토어 결제 · 테스트
+          시연용 결제
         </Txt>
         <View style={s.row}>
           <Image source={IMAGES[c.idle]} style={s.img} contentFit="contain" />
@@ -60,7 +60,7 @@ export function StoreOverlay() {
           </Txt>
         </View>
         <Txt size={12} color={C.ink2} style={{ marginTop: 10, marginBottom: 12 }}>
-          더미 결제예요. 실제로 결제되지 않아요.
+          시연용이라 실제로 결제되지 않아요.
         </Txt>
         <Btn title={busy ? '결제 중…' : '구매'} onPress={buy} disabled={busy} />
         <Btn title="취소" variant="light" style={{ marginTop: 8 }} disabled={busy} onPress={() => setUI({ storeFor: null })} />

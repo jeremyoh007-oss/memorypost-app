@@ -26,14 +26,14 @@ export function useInfoLoader(enabled: boolean) {
         if (!alive) return;
         // Sample data while the proxy is configured means the request failed (no network yet, timeout…).
         if (w.source === 'mock' && weatherProvider.id === 'kma-proxy') {
-          if (!loadedAt) setUI({ weather: w }); // otherwise keep the last real forecast on screen
+          if (!loadedAt) setUI({ weather: null, weatherFailed: true }); // never show sample numbers as today's weather
           retry = setTimeout(run, retryIn);
           retryIn = Math.min(retryIn * 2, RETRY_MAX);
           return;
         }
         loadedAt = Date.now();
         retryIn = RETRY_MIN;
-        setUI({ weather: w });
+        setUI({ weather: w, weatherFailed: false });
       });
     };
     run();

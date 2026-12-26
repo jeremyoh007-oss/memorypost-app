@@ -31,7 +31,7 @@ export function OutfitOption({
         {name}
       </Txt>
       <View style={s.st}>
-        <Txt size={11} color={C.ink3} lh={1.3}>
+        <Txt size={12} color={C.ink3} lh={1.3}>
           {lock ?? status}
         </Txt>
       </View>

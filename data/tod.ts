@@ -4,7 +4,7 @@ export type Tod = 'morning' | 'day' | 'night';
 export const TOD: Record<Tod, { greet: string; min: number; label: string }> = {
   morning: { greet: '좋은 아침이에요', min: 492, label: '아침' },
   day: { greet: '좋은 오후예요', min: 860, label: '오후' },
-  night: { greet: '편안한 밤 보내요', min: 1360, label: '밤' },
+  night: { greet: '편안한 밤 보내세요', min: 1360, label: '밤' },
 };
 
 /** 05–11 morning, 11–20 day, otherwise night (same as the prototype). */

@@ -5,7 +5,7 @@ import { Sheet } from '@/components/Sheet';
 import { Txt } from '@/components/Txt';
 import { Step } from '@/components/ui';
 import type { Tod } from '@/data/tod';
-import { devAddTicket, devAway, devReset, devSetTod } from '@/store/actions';
+import { devAddTicket, devAway, devDemo, devReset, devSetTod } from '@/store/actions';
 import { useGame } from '@/store/game';
 import { setUI, useUI } from '@/store/ui';
 import { weatherProvider } from '@/services/weather';
@@ -53,9 +53,10 @@ export function DebugSheet() {
         <Chip label="여행 티켓 +1" onPress={devAddTicket} />
       </View>
       <View style={[s.row, { marginTop: 4 }]}>
+        <Chip label="시연 상태 불러오기" dashed onPress={devDemo} />
         <Chip label="처음부터 다시" dashed onPress={devReset} />
       </View>
-      <Txt size={11.5} color={C.ink3} style={{ marginTop: 12 }}>
+      <Txt size={12} color={C.ink3} style={{ marginTop: 12 }}>
         {`시뮬레이션 +${dev.dayOffset}일 · 날씨: ${weatherProvider.id} · 결제: ${purchases.isMock ? 'mock' : 'store'}`}
       </Txt>
     </Sheet>

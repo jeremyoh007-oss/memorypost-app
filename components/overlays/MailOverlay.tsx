@@ -5,16 +5,12 @@ import Animated, { Easing, useAnimatedStyle, useSharedValue, withRepeat, withTim
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import Svg, { Defs, Path, Pattern, Polygon, Rect } from 'react-native-svg';
 
-import { Postcard } from '@/components/Postcard';
+import { PostcardView } from '@/components/PostcardView';
 import { Txt } from '@/components/Txt';
 import { Btn } from '@/components/ui';
-import { CH } from '@/data/characters';
-import { CITIES } from '@/data/cities';
-import { OUTFITS } from '@/data/outfits';
 import { keep } from '@/store/actions';
 import { cardKey, useGame } from '@/store/game';
 import { setUI, useUI } from '@/store/ui';
-import { C } from '@/theme/tokens';
 
 /** Arrived mail: tap the envelope → postcard (flip for the letter and places) → keep to album. */
 export function MailOverlay() {
@@ -23,23 +19,14 @@ export function MailOverlay() {
   const cards = useGame((s) => s.cards);
   const insets = useSafeAreaInsets();
   const [stage, setStage] = useState<'env' | 'opening' | 'card'>('env');
-  const [flipped, setFlipped] = useState(false);
   const [wasOpen, setWasOpen] = useState(open);
   if (open !== wasOpen) {
     setWasOpen(open);
-    if (open) {
-      setStage('env');
-      setFlipped(false);
-    }
+    if (open) setStage('env');
   }
 
   if (!open || !arrived) return null;
-  const c = CITIES[arrived.c];
-  const o = OUTFITS[arrived.o];
-  const h = CH[arrived.ch];
-  const dog = arrived.ch === 'dog';
   const have = cards.some((x) => cardKey(x) === cardKey(arrived));
-  const cap = `${c.name}에서${dog ? (o.word ? ` · ${o.word}` : '') : ` · ${h.name}${o.word ? ` · ${o.word}` : ''}`}`;
 
   const onEnv = () => {
     if (stage !== 'env') return;
@@ -51,8 +38,8 @@ export function MailOverlay() {
     <View style={StyleSheet.absoluteFill}>
       {Platform.OS !== 'android' ? <BlurView intensity={25} tint="dark" style={StyleSheet.absoluteFill} /> : null}
       <View style={[StyleSheet.absoluteFill, s.bg]} />
-      <Pressable style={[s.close, { top: Math.max(insets.top, 12) + 6 }]} onPress={() => setUI({ mailOpen: false })} accessibilityLabel="나중에 열기" hitSlop={10}>
-        <Txt w={500} size={13} color="rgba(255,255,255,0.75)">
+      <Pressable style={[s.close, { top: Math.max(insets.top, 12) }]} onPress={() => setUI({ mailOpen: false })} accessibilityRole="button" accessibilityLabel="나중에 열기">
+        <Txt w={500} size={14} color="rgba(255,255,255,0.85)">
           나중에
         </Txt>
       </Pressable>
@@ -64,40 +51,8 @@ export function MailOverlay() {
           </Txt>
         </View>
       ) : (
-        <ScrollView contentContainerStyle={[s.scroll, { paddingTop: Math.max(insets.top, 20) + 40, paddingBottom: Math.max(insets.bottom, 16) + 20 }]} showsVerticalScrollIndicator={false}>
-          <Postcard card={arrived} flipped={flipped} />
-          <View style={{ marginTop: 18, alignItems: 'center' }}>
-            <Txt w={600} size={15} color="#fff" center>
-              {cap}
-            </Txt>
-            <Txt size={12.5} color="rgba(255,255,255,0.7)" center>
-              {have ? '이미 가진 엽서예요' : '처음 받는 엽서예요'}
-            </Txt>
-          </View>
-          {flipped && c.places ? (
-            <View style={s.places}>
-              <Txt w={700} size={13} style={{ marginBottom: 6 }}>
-                다음에 같이 가 볼 곳 · {c.name}
-              </Txt>
-              {c.places.map(([k, v]) => (
-                <View key={k} style={{ flexDirection: 'row', gap: 10 }}>
-                  <Txt w={600} size={13} color={C.ink2} lh={1.5} style={{ width: 46 }}>
-                    {k}
-                  </Txt>
-                  <Txt size={13} lh={1.5} style={{ flex: 1 }}>
-                    {v}
-                  </Txt>
-                </View>
-              ))}
-              <Txt size={11} color={C.ink3} style={{ marginTop: 6 }}>
-                예시입니다. 실제 앱은 한국관광공사 관광 정보로 채워요.
-              </Txt>
-            </View>
-          ) : null}
-          <View style={s.actions}>
-            <Btn title={flipped ? '앞면 보기' : '뒷면 보기'} variant="ghost" small style={{ flex: 1, width: undefined }} onPress={() => setFlipped((f) => !f)} />
-            <Btn title="엽서함에 넣기" variant="white" small style={{ flex: 1, width: undefined }} onPress={keep} />
-          </View>
+        <ScrollView contentContainerStyle={[s.scroll, { paddingTop: Math.max(insets.top, 20) + 44, paddingBottom: Math.max(insets.bottom, 16) + 20 }]} showsVerticalScrollIndicator={false}>
+          <PostcardView card={arrived} note={have ? '이미 가진 엽서예요' : '처음 받는 엽서예요'} action={<Btn title="엽서함에 넣기" variant="white" small onPress={keep} />} />
         </ScrollView>
       )}
     </View>
@@ -140,7 +95,7 @@ function Envelope({ opening, onPress }: { opening: boolean; onPress: () => void 
         </Animated.View>
         <Animated.View style={[s.seal, sealSt]}>
           <Svg width={22} height={22} viewBox="0 0 22 22">
-            <Path d="M11 18S3.5 13.8 3.5 8.6A3.8 3.8 0 0 1 11 7.1a3.8 3.8 0 0 1 7.5 1.5C18.5 13.8 11 18 11 18Z" fill="#F5D6CC" />
+            <Path d="M11 18S3.5 13.8 3.5 8.6A3.8 3.8 0 0 1 11 7.1a3.8 3.8 0 0 1 7.5 1.5C18.5 13.8 11 18 11 18Z" fill="#F5EFE4" />
           </Svg>
         </Animated.View>
       </Pressable>
@@ -150,7 +105,7 @@ function Envelope({ opening, onPress }: { opening: boolean; onPress: () => void 
 
 const s = StyleSheet.create({
   bg: { backgroundColor: Platform.OS === 'android' ? 'rgba(20,18,15,0.86)' : 'rgba(20,18,15,0.72)' },
-  close: { position: 'absolute', right: 18, zIndex: 2 },
+  close: { position: 'absolute', right: 8, zIndex: 2, minHeight: 44, minWidth: 64, alignItems: 'center', justifyContent: 'center' },
   center: { flex: 1, alignItems: 'center', justifyContent: 'center', paddingHorizontal: 18 },
   scroll: { flexGrow: 1, justifyContent: 'center', alignItems: 'stretch', paddingHorizontal: 18 },
   env: { width: '78%', aspectRatio: 3 / 2 },
@@ -166,7 +121,7 @@ const s = StyleSheet.create({
     elevation: 14,
   },
   envInner: { position: 'absolute', top: 7, left: 7, right: 7, bottom: 7, backgroundColor: '#F5EFE4', borderRadius: 3 },
-  flap: { position: 'absolute', left: 0, right: 0, top: 0, height: '56%' },
+  flap: { position: 'absolute', left: 3, right: 3, top: 2, height: '55%' },
   seal: {
     position: 'absolute',
     left: '50%',
@@ -176,10 +131,8 @@ const s = StyleSheet.create({
     marginLeft: -22,
     marginTop: -22,
     borderRadius: 22,
-    backgroundColor: '#C4513A',
+    backgroundColor: '#1F3A5F',
     alignItems: 'center',
     justifyContent: 'center',
   },
-  places: { width: '100%', marginTop: 14, backgroundColor: '#fff', borderRadius: 16, paddingVertical: 12, paddingHorizontal: 14 },
-  actions: { flexDirection: 'row', gap: 8, marginTop: 14 },
 });
